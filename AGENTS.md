@@ -1,0 +1,26 @@
+# AGENTS.md
+
+Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el simulador CoppeliaSim mediante la ZMQ Remote API. Es un fork de `jdlope/robotica` (`origin` = `tikissmikiss/robotica`).
+
+**Responde siempre al usuario en castellano.**
+
+## Instalación y ejecución
+- Instalación: `pip install -e .`. El paquete se llama `coppeliasim_core`, pero se importa como `core`. Los scripts y notebooks hacen `from core import Coppelia, P3DX`, así que fallan si el paquete no está instalado.
+- Nada funciona sin una instancia de CoppeliaSim abierta con una escena cargada (`scenes/*.ttt`, CoppeliaSim 4.10). `Coppelia()` se conecta al instanciarse y se bloquea o falla si el simulador no está abierto.
+- No hay tests, linters ni CI. El comportamiento de los controladores no se puede verificar sin el simulador. Como mucho, comprueba la sintaxis con `python -m py_compile scripts/<fichero>.py`.
+- Los scripts se ejecutan desde la raíz del repositorio: `python scripts/avoid.py`. El `python avoid.py` del README está desactualizado.
+- `notebooks/S1_acrobot-neat.ipynb` no usa CoppeliaSim. Necesita `neat-python`, `scipy` y `matplotlib`, que no están en `pyproject.toml`. Además, carga `S1_neat-ff.cfg` con una ruta relativa, así que hay que ejecutarlo desde `notebooks/`.
+
+## Arquitectura
+- `core/coppelia.py`, clase `Coppelia`: gestiona la conexión con `start_simulation()`, `is_running()` y `stop_simulation()`. Al arrancar pone los idle FPS a 0 y al parar los restaura, así que esas dos llamadas deben ir siempre emparejadas.
+- `core/p3dx.py`, clase `P3DX(sim, robot_id, use_camera=False, use_lidar=False)`: los objetos de la escena se buscan en `/{robot_id}/leftMotor`, `/ultrasonicSensor[i]` (16 sónares), `/camera` y `/lidar`. El alias del robot en la escena debe ser `PioneerP3DX`.
+  - `set_wheel_velocities(w_r, w_l)` recibe primero la **rueda derecha**. `set_speed(left, right)` está obsoleto.
+  - `get_sonar()` devuelve 16 distancias en metros. Si un sónar no detecta nada, devuelve `SONAR_MAX` (1.0). Los sensores 3 y 4 apuntan hacia delante.
+  - La cámara y el lidar solo están disponibles si se pasa el flag `use_*` correspondiente.
+- Todos los scripts siguen el mismo patrón: `Coppelia()` → `P3DX(coppelia.sim, 'PioneerP3DX')` → `start_simulation()` → `while is_running(): leer → calcular → set_wheel_velocities` → `stop_simulation()`. El bucle termina al parar la simulación desde la interfaz de CoppeliaSim.
+
+## Convenciones
+- `scripts/avoid.py` es el ejemplo de referencia del repositorio original. Los ficheros `avoid.<nombre>.<variante>.py` son variantes propias o de alumnos (por ejemplo, `avoid.jose.ok.py` y `avoid.tangent.bug.py`). Los experimentos nuevos van en un fichero de variante nuevo, sin tocar el de referencia.
+- Los comentarios del código y el material de la asignatura están en castellano, con tildes. Mantén la codificación UTF-8 y la cabecera GPL de los ficheros fuente.
+- Los cambios visibles para el usuario se anotan en `CHANGELOG.md` (formato Keep a Changelog). En cada release se sube la `version` de `pyproject.toml`.
+- `slides/` contiene los PDF de la asignatura y `Temario.txt`. Son solo material de consulta.
