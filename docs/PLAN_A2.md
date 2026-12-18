@@ -63,6 +63,14 @@ Todo se ejecuta desde la raíz del repo con CoppeliaSim abierto y **`scenes/pion
    python scripts/a2_mapping.py --name explore_locc12 --l-occ 1.2 --l-free -0.6
    ```
    Cada ejecución deja en `maps/<nombre>/map.json` todos los parámetros y métricas (tabla de resultados de la memoria) y en `snapshots/` la evolución del mapa (figuras).
+   Después, generar el material de la memoria:
+   ```bash
+   pip install -e ".[report]"        # una vez: añade matplotlib
+   python scripts/a2_report.py       # lee maps/*/map.json y escribe maps/report/
+   ```
+   Se generan `tabla_resultados.md/.csv` (parámetros, métricas y tiempo hasta el 90 % de cobertura), `cobertura.png` (área frente a tiempo de todas las ejecuciones, con muestras cada 5 s) y `mapas.png` (mosaico de mapas).
+   - Para comparar solo algunas ejecuciones: `--runs maps/a maps/b --out maps/report_x`.
+   - **Hacer también una captura de la vista cenital de la escena en CoppeliaSim**, para compararla con el mapa en la memoria.
 7. **Elegir el mapa definitivo** para la A3. Copiarlo o renombrarlo a `maps/final/` y hacer commit (los mapas se versionan).
 
 ### 0.4 Síntomas y ajustes
@@ -92,7 +100,12 @@ Todo se ejecuta desde la raíz del repo con CoppeliaSim abierto y **`scenes/pion
 - Probarlo primero con `scripts/a2_fakesim.py`. Para provocar deriva, añadir en `World.step` un factor de deslizamiento en una rueda (p. ej. `self.qr += self.wr*self.dt*1.02`).
 
 ### 0.6 Memoria (entrega PDF, domingo 20/12)
-Estructura sugerida, siguiendo lo que pide el enunciado:
+**Borrador ya redactado en `docs/MEMORIA_BORRADOR.md`.**
+- Introducción, entorno, odometría, mapa, arquitectura, fronteras + A*, parámetros, código externo y referencias están escritos.
+- Faltan los huecos `[PENDIENTE: …]`, que dependen de las pruebas en CoppeliaSim: calibración, deriva, resultados, figuras y comentario crítico.
+- Pasarlo a Word o Google Docs con el formato de la memoria de la A1 y exportarlo a PDF.
+
+Estructura (la del borrador), siguiendo lo que pide el enunciado:
 1. Portada con los nombres de los dos integrantes.
 2. Introducción y objetivo.
 3. Restricciones: no se usa la pose del simulador y solo el Hokuyo (D0).

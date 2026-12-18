@@ -14,5 +14,8 @@ dependencies = [
     "opencv-python"
 ]
 
+[project.optional-dependencies]
+report = ["matplotlib"]
+
 [tool.setuptools]
 packages = ["core", "a2"]

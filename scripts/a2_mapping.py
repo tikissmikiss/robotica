@@ -85,6 +85,7 @@ def main(args=None):
     trajectory, coverage = [], []
     last_scan_pose = None
     next_snapshot = 0.0
+    next_coverage = 0.0
     wall_start = time.time()
     t = 0.0
     end_reason = 'detenido por el usuario'
@@ -116,8 +117,11 @@ def main(args=None):
                                             pose[1] - trajectory[-1][1]) > 0.02:
                 trajectory.append(pose)
 
-            if t >= next_snapshot:
+            if t >= next_coverage:
                 coverage.append((round(t, 2), round(grid.known_area(), 3)))
+                next_coverage += 5.0
+
+            if t >= next_snapshot:
                 img = grid.to_color(trajectory, pose=pose,
                                     goal=controller.plan.goal
                                     if controller.plan else None,

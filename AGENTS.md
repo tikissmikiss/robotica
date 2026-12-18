@@ -12,6 +12,8 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
   - Script principal: `scripts/a2_mapping.py`.
   - Calibración del lidar: `scripts/a2_calibrate_lidar.py`.
   - Prueba sin CoppeliaSim: `python scripts/a2_fakesim.py [--show]`. Guarda en `results/simulation_<fecha_hora>/`, que está en `.gitignore`. Es un simulador 2D falso que ejecuta el mismo `main()`. Sirve para depurar la lógica; no sustituye a la prueba en CoppeliaSim.
+  - Material para la memoria: `python scripts/a2_report.py`. Lee `maps/*/map.json` y escribe en `maps/report/` las tablas, la curva de cobertura y el mosaico de mapas. Necesita `pip install -e ".[report]"`.
+  - Borrador de la memoria: `docs/MEMORIA_BORRADOR.md`. Rellenar los `[PENDIENTE: …]` con resultados de CoppeliaSim, nunca con los del simulador falso.
 - Solo se usa el lidar Hokuyo (`scenes/pioneer-lidar-hokuyo.ttt`).
 - Los mapas generados van a `maps/` y se versionan, porque son la entrada de la práctica A3.
 - Todas las decisiones de diseño se registran en `docs/PLAN_A2.md`.
