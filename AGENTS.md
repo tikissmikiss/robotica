@@ -8,7 +8,12 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
 - **PROHIBIDO usar cualquier función de CoppeliaSim que dé la posición u orientación del robot** durante la simulación: `getObjectPosition`, `getObjectPose`, `getObjectOrientation`, `getObjectMatrix` y `getObjectVelocity` sobre el robot, etc.
   - La pose se estima con odometría de encoders (`sim.getJointPosition` de los motores).
   - `scripts/avoid.tangent.bug.py` incumple esta regla; no usarlo como base.
-- El código de la A2 está en el paquete `a2/`, registrado en `pyproject.toml`; tras añadirlo hay que repetir `pip install -e .`.
+- El código de la A2 está en el paquete `a2/`, registrado en `pyproject.toml`; si cambia la lista de paquetes, hay que repetir `pip install -e .`.
+  - Todos los parámetros ajustables están en `a2/params.py`. El mapa de ficheros está en la sección 6 de `docs/PLAN_A2.md`.
+  - **Sin planificación de caminos** (A*, fronteras con objetivo, seguimiento de caminos): es la tarea de la práctica A3 (D6 del plan).
+  - El controlador está en `a2/controller.py`: la A1 sin cambios (`a1_wall_follow`) dentro de una máquina de estados (`Controller`). Las mejoras se añaden de una en una, probándolas con el simulador falso y anotándolas en D5 del plan.
+  - **Prima la legibilidad**: nombres descriptivos y comentarios que expliquen el porqué. `a2/controller.py` empieza con la tabla de estados y transiciones; mantenla al día.
+  - **Sin fragmentar de más**: un fichero por tema (no por clase o función), de unas 80–300 líneas. No crear ficheros de unas pocas decenas de líneas ni subpaquetes nuevos sin necesidad.
   - Script principal: `scripts/a2_mapping.py`.
   - Calibración del lidar: `scripts/a2_calibrate_lidar.py`.
   - Prueba sin CoppeliaSim: `python scripts/a2_fakesim.py [--show]`. Guarda en `results/simulation_<fecha_hora>/`, que está en `.gitignore`. Es un simulador 2D falso que ejecuta el mismo `main()`. Sirve para depurar la lógica; no sustituye a la prueba en CoppeliaSim.

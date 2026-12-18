@@ -1,18 +1,15 @@
 '''
 lidar.py
 
-Conversión de los datos del lidar Hokuyo de la escena
-`scenes/pioneer-lidar-hokuyo.ttt` a puntos 2D en el marco del robot.
+Lidar Hokuyo (escena scenes/pioneer-lidar-hokuyo.ttt): conversión de cada
+barrido en puntos del marco del robot e integración en el mapa.
 
-`robot.get_lidar()` devuelve 684 distancias (rangeData=true en el script de
-la escena): dos sensores de visión de 342 haces cada uno, centrados en -60 y
-+60 grados (FOV total ~240), con alcance de 5 m. Los haces sin impacto valen
-~5 m y aportan espacio libre.
+robot.get_lidar() devuelve 684 distancias: dos sensores de 342 haces,
+centrados en -60° y +60° (240° en total). Los haces que no chocan con nada
+valen ~LIDAR_MAX_RANGE y solo aportan espacio libre.
 
-Solo se usa el Hokuyo: el SICK de la otra escena descarta los haces sin
-retorno y se pierde el espacio libre (ver docs/PLAN_A2.md, decisión D0).
-El orden exacto de los haces debe verificarse con
-scripts/a2_calibrate_lidar.py.
+Solo se usa el Hokuyo (decisión D0 de docs/PLAN_A2.md). El orden de los
+haces debe verificarse con scripts/a2_calibrate_lidar.py.
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -22,45 +19,80 @@ import math
 
 import numpy as np
 
-HOKUYO_FOV = math.radians(240.0)
-HOKUYO_MAX_RANGE = 5.0
-MIN_RANGE = 0.05
+from .odometry import wrap_angle
+from .params import (LIDAR_FOV, LIDAR_MAX_RANGE, LIDAR_MIN_RANGE,
+                     SCAN_MIN_MOVE, SCAN_MIN_TURN)
+
+BEAM_ORDERS = ('ccw', 'cw', 'halves-swapped')
 
 
-def hokuyo_angles(n, fov=HOKUYO_FOV, order='ccw'):
-    '''Ángulo (rad, marco del robot) de cada haz.
+def beam_angles(n, order='ccw'):
+    '''Ángulo de cada haz en el marco del robot (rad; 0 = delante,
+    positivo = izquierda).
 
     order:
-      'ccw'            de -fov/2 a +fov/2 (derecha -> izquierda).
-      'cw'             de +fov/2 a -fov/2.
-      'halves-swapped' cada mitad en ccw, pero el primer bloque es el izquierdo.
+      'ccw'             de derecha (-120°) a izquierda (+120°)
+      'cw'              de izquierda a derecha
+      'halves-swapped'  primero el sensor izquierdo y luego el derecho,
+                        cada uno de derecha a izquierda
     '''
-    k = np.arange(n)
-    angles = -fov / 2.0 + (k + 0.5) * fov / n
+    angles = -LIDAR_FOV / 2 + (np.arange(n) + 0.5) * LIDAR_FOV / n
+    if order == 'ccw':
+        return angles
     if order == 'cw':
-        angles = angles[::-1]
-    elif order == 'halves-swapped':
-        h = n // 2
-        angles = np.concatenate([angles[h:], angles[:h]])
-    elif order != 'ccw':
-        raise ValueError(f'orden de haces desconocido: {order}')
-    return angles
+        return angles[::-1]
+    if order == 'halves-swapped':
+        half = n // 2
+        return np.concatenate([angles[half:], angles[:half]])
+    raise ValueError(f'orden de haces desconocido: {order}')
 
 
-def hokuyo_to_points(ranges, fov=HOKUYO_FOV, max_range=HOKUYO_MAX_RANGE,
-                     order='ccw'):
-    '''Devolver (puntos Nx2 en el marco del robot, impacto bool N).
+def hokuyo_to_points(ranges, order='ccw'):
+    '''Convertir un barrido en puntos del marco del robot.
 
-    Los haces sin impacto se recortan al alcance máximo y se marcan como
-    no impacto: solo aportan espacio libre.
+    Devuelve (points, hit):
+      points  array Nx2 con el extremo (x, y) de cada haz
+      hit     array N de bool: True si el haz chocó con un obstáculo
     '''
-    r = np.asarray(ranges, dtype=float)
-    if r.size == 0:
-        return np.zeros((0, 2)), np.zeros(0, dtype=bool)
-    angles = hokuyo_angles(r.size, fov, order)
-    valid = np.isfinite(r) & (r > MIN_RANGE)
-    r, angles = r[valid], angles[valid]
-    hit = r < max_range * 0.98
-    r = np.minimum(r, max_range)
-    pts = np.column_stack((r * np.cos(angles), r * np.sin(angles)))
-    return pts, hit
+    distances = np.asarray(ranges, dtype=float)
+    angles = beam_angles(len(distances), order)
+
+    valid = np.isfinite(distances) & (distances > LIDAR_MIN_RANGE)
+    distances, angles = distances[valid], angles[valid]
+
+    hit = distances < 0.98 * LIDAR_MAX_RANGE    # ~alcance máximo = sin impacto
+    distances = np.minimum(distances, LIDAR_MAX_RANGE)
+    points = np.column_stack((distances * np.cos(angles),
+                              distances * np.sin(angles)))
+    return points, hit
+
+
+class LidarMapper:
+    '''Integra los barridos del Hokuyo en el mapa de ocupación.
+
+    Solo se integra un barrido cuando el robot se ha movido SCAN_MIN_MOVE o
+    girado SCAN_MIN_TURN desde el anterior: con el robot parado, repetir el
+    mismo barrido no aporta información y cuesta cálculo.
+    '''
+
+    def __init__(self, grid, beam_order='ccw'):
+        self.grid = grid
+        self.beam_order = beam_order
+        self.last_pose = None       # pose del último barrido integrado
+
+    def needs_scan(self, pose):
+        '''¿Se ha movido el robot lo suficiente desde el último barrido?'''
+        if self.last_pose is None:
+            return True
+        x0, y0, theta0 = self.last_pose
+        moved = math.hypot(pose[0] - x0, pose[1] - y0)
+        turned = abs(wrap_angle(pose[2] - theta0))
+        return moved > SCAN_MIN_MOVE or turned > SCAN_MIN_TURN
+
+    def add_scan(self, ranges, pose):
+        '''Integrar un barrido (lista de distancias) tomado en `pose`.'''
+        if not ranges:
+            return
+        points, hit = hokuyo_to_points(ranges, self.beam_order)
+        self.grid.update(pose, points, hit)
+        self.last_pose = pose

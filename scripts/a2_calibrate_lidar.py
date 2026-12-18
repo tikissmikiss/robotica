@@ -1,14 +1,19 @@
 '''
 a2_calibrate_lidar.py
 
-Comprobación del lidar de la escena abierta (docs/PLAN_A2.md, sec. 3):
-- Número de datos y formato.
-- Hokuyo: FOV de los sensores de visión internos y orden de los haces,
-  comparando el haz a +90 grados con el sónar 0 (izquierda) y el haz a
-  -90 grados con el sónar 7 (derecha) para cada hipótesis de orden.
+Comprobación del lidar Hokuyo de la escena abierta (docs/PLAN_A2.md, sec. 0.3):
 
-Colocar el robot con una pared cerca a un lado para que la comparación
-sea concluyente. No usa la pose del robot.
+1. Lista los objetos que cuelgan del lidar y el FOV de sus sensores de
+   visión (se esperan dos de ~120°).
+2. Comprueba que lidarData tiene 684 distancias.
+3. Para cada orden de haces posible, compara la distancia del lidar a +90°
+   (izquierda), -90° (derecha) y 0° (frente) con los sónares 0, 7 y 3/4.
+   El orden correcto es el que coincide; se pasa a a2_mapping.py con
+   --lidar-order.
+
+Colocar antes el robot con una pared cerca de un lado, para que la
+comparación sea concluyente (los sónares solo ven hasta 1 m).
+No usa la pose del robot.
 
 Uso: python scripts/a2_calibrate_lidar.py
 
@@ -22,63 +27,75 @@ import numpy as np
 
 from core import Coppelia
 from core import P3DX
-from a2.lidar import hokuyo_angles
+from a2.lidar import BEAM_ORDERS, beam_angles
+
+EXPECTED_BEAMS = 684
 
 
-def beam_at(ranges, angles, target_deg, width_deg=3.0):
-    sel = np.abs(np.degrees(angles) - target_deg) < width_deg
-    return float(np.median(ranges[sel])) if sel.any() else float('nan')
+def print_lidar_objects(sim, lidar):
+    print('*** objetos bajo el lidar:')
+    for handle in sim.getObjectsInTree(lidar):
+        line = f'  {sim.getObjectAlias(handle, 1)}'
+        if sim.getObjectType(handle) == sim.object_visionsensor_type:
+            fov = sim.getObjectFloatParam(
+                handle, sim.visionfloatparam_perspective_angle)
+            resolution = sim.getVisionSensorRes(handle)
+            line += (f'  (sensor de visión, FOV={math.degrees(fov):.1f}°, '
+                     f'resolución={resolution})')
+        print(line)
+
+
+def read_ranges(sim, robot, steps=10):
+    '''Avanzar unos pasos de simulación y leer el último barrido.'''
+    ranges = []
+    for _ in range(steps):
+        sim.step()
+        try:
+            ranges = robot.get_lidar()
+        except Exception:          # la señal aún no existe
+            ranges = []
+    return np.asarray(ranges, dtype=float)
+
+
+def range_at(ranges, angles, degrees, width=3.0):
+    '''Mediana de las distancias de los haces a `degrees` ± `width` grados.'''
+    selected = np.abs(np.degrees(angles) - degrees) < width
+    return float(np.median(ranges[selected])) if selected.any() else math.nan
 
 
 def main():
     coppelia = Coppelia()
     sim = coppelia.sim
     robot = P3DX(sim, 'PioneerP3DX', use_lidar=True)
-
-    print('*** objetos bajo el lidar:')
-    for h in sim.getObjectsInTree(robot.lidar):
-        alias = sim.getObjectAlias(h, 1)
-        line = f'  {alias}'
-        if sim.getObjectType(h) == sim.object_visionsensor_type:
-            fov = sim.getObjectFloatParam(
-                h, sim.visionfloatparam_perspective_angle)
-            res = sim.getVisionSensorRes(h)
-            line += f'  (vision sensor, FOV={math.degrees(fov):.1f}°, res={res})'
-        print(line)
+    print_lidar_objects(sim, robot.lidar)
 
     sim.setStepping(True)
     coppelia.start_simulation()
     try:
-        data = []
-        for _ in range(10):
-            sim.step()
-            try:
-                data = robot.get_lidar()
-            except Exception:
-                data = []
+        ranges = read_ranges(sim, robot)
         sonar = robot.get_sonar()
-        data = np.asarray(data, dtype=float)
-        print(f'*** lidarData: {data.size} valores, min={data.min():.3f}, '
-              f'max={data.max():.3f}' if data.size else '*** sin datos')
-        print(f'*** sónar 0 (+90°) = {sonar[0]:.3f} m, '
-              f'sónar 7 (-90°) = {sonar[7]:.3f} m, '
-              f'sónares 3/4 (frente) = {sonar[3]:.3f}/{sonar[4]:.3f} m '
-              f'(alcance máx. 1.0)')
-        if data.size == 684:
-            print('*** Hokuyo (684 distancias). Hipótesis de orden:')
-            for order in ('ccw', 'cw', 'halves-swapped'):
-                ang = hokuyo_angles(data.size, order=order)
-                print(f'  {order:15s} +90°: {beam_at(data, ang, 90):.3f} m'
-                      f'   -90°: {beam_at(data, ang, -90):.3f} m'
-                      f'   0°: {beam_at(data, ang, 0):.3f} m')
-            print('  Elegir el orden cuyo +90°/-90°/0° coincida con los '
-                  'sónares 0/7/3-4 y pasarlo con --lidar-order.')
-        else:
-            print('*** Se esperaban 684 distancias: ¿está abierta '
-                  'scenes/pioneer-lidar-hokuyo.ttt?')
     finally:
         coppelia.stop_simulation()
         sim.setStepping(False)
+
+    if len(ranges) != EXPECTED_BEAMS:
+        print(f'*** Se esperaban {EXPECTED_BEAMS} distancias y hay '
+              f'{len(ranges)}: ¿está abierta scenes/pioneer-lidar-hokuyo.ttt?')
+        return
+
+    print(f'*** lidarData: {len(ranges)} distancias, '
+          f'min={ranges.min():.3f} m, max={ranges.max():.3f} m')
+    print(f'*** sónares (alcance 1 m): 0 (+90°) = {sonar[0]:.3f} m, '
+          f'7 (-90°) = {sonar[7]:.3f} m, 3/4 (frente) = '
+          f'{sonar[3]:.3f}/{sonar[4]:.3f} m')
+    print('*** lidar según cada orden de haces:')
+    for order in BEAM_ORDERS:
+        angles = beam_angles(len(ranges), order)
+        print(f'  {order:15s} +90°: {range_at(ranges, angles, 90):.3f} m   '
+              f'-90°: {range_at(ranges, angles, -90):.3f} m   '
+              f'0°: {range_at(ranges, angles, 0):.3f} m')
+    print('  Elegir el orden que coincide con los sónares y pasarlo con '
+          '--lidar-order (o cambiar el valor por defecto en a2_mapping.py).')
 
 
 if __name__ == '__main__':

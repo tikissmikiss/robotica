@@ -1,8 +1,17 @@
 '''
 a2
 
-Práctica A2 (MUIA Robots Autónomos): construcción de mapas de ocupación con
-exploración por fronteras. Ver docs/PLAN_A2.md para las decisiones de diseño.
+Práctica A2 (MUIA Robots Autónomos): exploración y construcción de un mapa
+de ocupación con el Pioneer 3-DX en CoppeliaSim. Las decisiones de diseño
+están en docs/PLAN_A2.md.
+
+  params.py          todos los parámetros ajustables
+  odometry.py        pose estimada con los encoders de las ruedas
+  lidar.py           barridos del Hokuyo -> puntos, e integración en el mapa
+  occupancy_grid.py  mapa de ocupación log-odds
+  map_io.py          guardar, cargar y dibujar mapas (npz, png, pgm + yaml)
+  run_recorder.py    registro y resultados de una ejecución
+  controller.py      controlador del robot (por ahora, el de la A1)
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 
@@ -20,19 +29,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
-from .odometry import Odometry, wrap_angle
-from .lidar import hokuyo_to_points
+from .lidar import LidarMapper, hokuyo_to_points
+from .map_io import load_map, save_map
 from .occupancy_grid import OccupancyGrid
-from .astar import astar
-from .frontiers import Explorer
-from .controller import Controller
+from .odometry import Odometry, wrap_angle
 
-__all__ = [
-    "Odometry",
-    "wrap_angle",
-    "hokuyo_to_points",
-    "OccupancyGrid",
-    "astar",
-    "Explorer",
-    "Controller",
-]
+__all__ = ['Odometry', 'wrap_angle', 'hokuyo_to_points', 'OccupancyGrid',
+           'LidarMapper', 'load_map', 'save_map']
