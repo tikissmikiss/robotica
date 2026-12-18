@@ -4,6 +4,18 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
 
 **Responde siempre al usuario en castellano.**
 
+## Práctica A2 (mapas de ocupación): leer primero `docs/PLAN_A2.md`
+- **PROHIBIDO usar cualquier función de CoppeliaSim que dé la posición u orientación del robot** durante la simulación: `getObjectPosition`, `getObjectPose`, `getObjectOrientation`, `getObjectMatrix` y `getObjectVelocity` sobre el robot, etc.
+  - La pose se estima con odometría de encoders (`sim.getJointPosition` de los motores).
+  - `scripts/avoid.tangent.bug.py` incumple esta regla; no usarlo como base.
+- El código de la A2 está en el paquete `a2/`, registrado en `pyproject.toml`; tras añadirlo hay que repetir `pip install -e .`.
+  - Script principal: `scripts/a2_mapping.py`.
+  - Calibración del lidar: `scripts/a2_calibrate_lidar.py`.
+  - Prueba sin CoppeliaSim: `python scripts/a2_fakesim.py [--show]`. Guarda en `results/simulation_<fecha_hora>/`, que está en `.gitignore`. Es un simulador 2D falso que ejecuta el mismo `main()`. Sirve para depurar la lógica; no sustituye a la prueba en CoppeliaSim.
+- Solo se usa el lidar Hokuyo (`scenes/pioneer-lidar-hokuyo.ttt`).
+- Los mapas generados van a `maps/` y se versionan, porque son la entrada de la práctica A3.
+- Todas las decisiones de diseño se registran en `docs/PLAN_A2.md`.
+
 ## Instalación y ejecución
 - Instalación: `pip install -e .`. El paquete se llama `coppeliasim_core`, pero se importa como `core`. Los scripts y notebooks hacen `from core import Coppelia, P3DX`, así que fallan si el paquete no está instalado.
 - Nada funciona sin una instancia de CoppeliaSim abierta con una escena cargada (`scenes/*.ttt`, CoppeliaSim 4.10). `Coppelia()` se conecta al instanciarse y se bloquea o falla si el simulador no está abierto.
