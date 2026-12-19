@@ -47,7 +47,7 @@ Con el SICK, las zonas sin obstáculos a menos de 4 m (por ejemplo, una habitaci
 El modelo inicial (684 haces equiespaciados en 240°) tenía hasta 0.175° de error, unos 1.5 cm a 5 m; con el modelo corregido el error es 0.000°.
 
 ## 3. Estimación de la pose: odometría
-Se usa el modelo cinemático del robot diferencial (Siegwart et al., 2011, cap. 5), en forma incremental a partir del giro medido de cada rueda:
+Se usa el modelo cinemático del robot diferencial, en forma incremental a partir del giro medido de cada rueda:
 
 - Δs_l = r · Δφ_l y Δs_r = r · Δφ_r. Los ángulos de articulación son cíclicos, así que la diferencia se normaliza a [−π, π).
 - Δs = (Δs_r + Δs_l) / 2 y Δθ = (Δs_r − Δs_l) / b.
@@ -57,7 +57,7 @@ Los parámetros se obtuvieron de la geometría de la escena: radio de rueda **r 
 
 El mapa se expresa en el marco de la pose inicial del robot, (0, 0, 0).
 
-Integrar los encoders es preferible a integrar las velocidades ordenadas: mide el giro real de las ruedas tras la dinámica. Aun así, la odometría acumula error con los deslizamientos y los giros sobre sí mismo (Siegwart et al., 2011, cap. 5).
+Integrar los encoders es preferible a integrar las velocidades ordenadas: mide el giro real de las ruedas tras la dinámica. Aun así, la odometría acumula error con los deslizamientos y los giros sobre sí mismo.
 
 **Deriva observada.** En la primera prueba en CoppeliaSim (`prueba1`, odometría pura, 600 s) el mapa estaba limpio a los 90 s, pero al final mostraba **paredes dobles**: varias copias del contorno de la escena giradas unos grados entre sí (figura 2). La deriva es sobre todo angular, porque el robot gira mucho al seguir paredes (74 rad en 600 s) y un error pequeño en cada giro se acumula. Por eso hizo falta corregirla.
 
@@ -67,15 +67,15 @@ Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hast
 - **Búsqueda correlativa en dos niveles** (Olson, 2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
 - El resultado se acepta en cada barrido, salvo que el mapa tenga aún pocas celdas ocupadas o que la puntuación media sea menor de 0.3 (encaje no fiable).
 
-La pose alineada es la medida z de un **filtro de Kalman extendido** (EKF; Thrun et al., cap. 3) cuya predicción es la propia odometría:
+La pose alineada es la medida z de un **filtro de Kalman extendido** (EKF) cuya predicción es la propia odometría:
 - predicción: Σ ← F Σ Fᵀ + V Q Vᵀ, con F y V las jacobianas del modelo del robot diferencial respecto a la pose y al giro de las ruedas, y Q = diag(k|Δφ_r|, k|Δφ_l|), k = 0.002 rad²/rad;
 - corrección con H = I: K = Σ(Σ + R)⁻¹, μ ← μ + K(z − μ), Σ ← (I − K)Σ, con R = diag(0.03², 0.03², 0.02²).
 
 El barrido se integra con la pose corregida.
 
-**Relación con SLAM.** Con esta corrección, el sistema estima a la vez la pose y el mapa, que es la definición de SLAM (Thrun et al., cap. 10): la pose se corrige con el mapa y el mapa se construye con la pose corregida. Actualiza la estimación barrido a barrido, como los métodos de filtrado (*online SLAM*), y equivale al SLAM local de Cartographer, que alinea cada barrido con el submapa antes de insertarlo (Hess et al., 2016). No es un SLAM completo:
+**Relación con SLAM.** Con esta corrección, el sistema estima a la vez la pose y el mapa, que es la definición de SLAM: la pose se corrige con el mapa y el mapa se construye con la pose corregida. Actualiza la estimación barrido a barrido, como los métodos de filtrado (*online SLAM*), y equivale al SLAM local de Cartographer, que alinea cada barrido con el submapa antes de insertarlo. No es un SLAM completo:
 - el filtro solo estima la pose; el mapa no forma parte de su estado (a diferencia del EKF-SLAM), y al alinear se trata como conocido, sin incertidumbre;
-- no hay cierre de bucles ni optimización del grafo de poses, como en GraphSLAM (Thrun et al., cap. 11) o en el SLAM global de Cartographer, así que un error que se acumulara lentamente no se corregiría al volver a una zona ya vista.
+- no hay cierre de bucles ni optimización del grafo de poses, como en GraphSLAM o en el SLAM global de Cartographer, así que un error que se acumulara lentamente no se corregiría al volver a una zona ya vista.
 
 Se probó también a aceptar la corrección solo si mejoraba la puntuación de la odometría en más de un 5 % (`a5_gain5`). Solo se corrigieron 12 de 2292 barridos, y el mapa salió con paredes dobles, casi como sin corrección (figura 3, `docs/evidencias/fase3_umbral_5/mapas.png`). El error de cada barrido es demasiado pequeño para superar el umbral: se acumula sin corregir, el mapa se integra deformado y el alineamiento acaba encajando con un mapa ya deformado. Por eso se corrige en cada barrido, como hace Cartographer.
 
@@ -83,17 +83,17 @@ Se probó también a aceptar la corrección solo si mejoraba la puntuación de l
 
 ## 4. Mapa de ocupación
 ### 4.1 Representación
-Rejilla de 30 × 30 m con celdas de **0.05 m** (600 × 600), centrada en la pose inicial. Cada celda guarda la log-odds de ocupación, l = log(p / (1 − p)), con prior p = 0.5 (l₀ = 0, desconocido), como en el algoritmo de mapas de ocupación de Thrun et al. (cap. 9).
+Rejilla de 30 × 30 m con celdas de **0.05 m** (600 × 600), centrada en la pose inicial. Cada celda guarda la log-odds de ocupación, l = log(p / (1 − p)), con prior p = 0.5 (l₀ = 0, desconocido).
 
-La resolución de 5 cm es la que usa Cartographer (Hess et al., 2016). Con ella el robot, de unos 0.5 m, ocupa unas diez celdas: es un compromiso entre precisión y coste.
+La resolución de 5 cm es la que usa Cartographer. Con ella el robot, de unos 0.5 m, ocupa unas diez celdas: es un compromiso entre precisión y coste.
 
 ### 4.2 Actualización
-Para cada barrido del lidar, y siguiendo la regla de impactos y fallos (*hits* y *misses*) de Cartographer (Hess et al., 2016):
+Para cada barrido del lidar, y siguiendo la regla de impactos y fallos (*hits* y *misses*) de Cartographer:
 - la celda donde termina un haz con impacto se actualiza como **ocupada**, l ← l + l_occ;
 - todas las celdas atravesadas por el haz entre el sensor y el extremo, excluidas las de impacto, se actualizan como **libres**, l ← l + l_free;
 - los haces sin impacto (alcance máximo) solo aportan espacio libre.
 
-Es la actualización bayesiana recursiva expresada en log-odds, en la que el producto de probabilidades se convierte en una suma (Thrun et al., cap. 9). Valores: l_occ = 0.85 (p ≈ 0.70) y l_free = −0.4 (p ≈ 0.40). Se recorta a [−5, 5] para que las celdas no se saturen y puedan corregirse, como los límites p_min/p_max de Cartographer.
+Es la actualización bayesiana recursiva expresada en log-odds, en la que el producto de probabilidades se convierte en una suma. Valores: l_occ = 0.85 (p ≈ 0.70) y l_free = −0.4 (p ≈ 0.40). Se recorta a [−5, 5] para que las celdas no se saturen y puedan corregirse, como los límites p_min/p_max de Cartographer.
 
 Las celdas atravesadas se calculan con un **DDA entero** que recorre una celda por paso a lo largo del eje mayor y redondea el otro eje. Así visita las mismas celdas que el algoritmo de Bresenham, salvo en los empates. Está vectorizado con numpy para procesar los 684 haces a la vez. El barrido solo se integra cuando el robot se ha movido más de 5 cm o ha girado más de 3°.
 
@@ -126,7 +126,7 @@ Pasa a SEGUIR_PARED si hay un obstáculo delante (sónares 2–5) a menos de 0.5
 Al dejar de ver la pared no se vuelve a AVANZAR. Al llegar de frente a una pared, la A1 gira y la deja en el lado contrario al que sigue, fuera de los sónares que mira; volver a AVANZAR en ese momento haría que el robot se marchara antes de llegar a seguirla.
 
 ### 5.2 Mejora 2: vagar en AVANZAR
-En AVANZAR el robot no va recto: avanza a 0.15 m/s y cada 2–5 s (al azar) elige una velocidad de giro al azar entre −0.3 y +0.3 rad/s. Es el comportamiento *wander* de la arquitectura de subsunción (Brooks, 1986), un caso del esquema de ruido (*noise*) de los esquemas motores de Arkin (1989). Así la pared a la que llega, y por tanto el recorrido, cambia de una ejecución a otra.
+En AVANZAR el robot no va recto: avanza a 0.15 m/s y cada 2–5 s (al azar) elige una velocidad de giro al azar entre −0.3 y +0.3 rad/s. Es el comportamiento *wander*: un esquema de ruido (*noise*) que añade giros al azar al movimiento. Así la pared a la que llega, y por tanto el recorrido, cambia de una ejecución a otra.
 
 ### 5.3 Mejora 3: seguir la pared por el lado más cercano
 La A1 solo sigue la pared izquierda: con una pared a la derecha tendría que dar la vuelta para ponerla a su izquierda. Al encontrar la pared, el controlador elige el lado en que el obstáculo está más cerca: sónares 0–3 (izquierda) frente a 4–7 (derecha). En caso de empate elige la izquierda, como la A1.
@@ -134,7 +134,7 @@ La A1 solo sigue la pared izquierda: con una pared a la derecha tendría que dar
 Para seguir la pared derecha se reutiliza la A1 sin cambios: se reflejan los sónares (el sónar i pasa a ser el 7 − i, izquierda ↔ derecha), se aplica la A1 y se intercambian las velocidades de las ruedas.
 
 ### 5.4 Mejora 4: suavizar los giros y la velocidad
-Era otra mejora pendiente de la A1. Su controlador salta de golpe de avanzar (1.0, 1.0 rad/s en las ruedas) a girar casi parado (−0.8, +0.3) cuando tiene una pared delante. En el robot real esos saltos hacen patinar las ruedas, y el deslizamiento es justo lo que la odometría no puede medir: la pose deriva y el mapa se deforma (Siegwart et al., 2011, cap. 5).
+Era otra mejora pendiente de la A1. Su controlador salta de golpe de avanzar (1.0, 1.0 rad/s en las ruedas) a girar casi parado (−0.8, +0.3) cuando tiene una pared delante. En el robot real esos saltos hacen patinar las ruedas, y el deslizamiento es justo lo que la odometría no puede medir: la pose deriva y el mapa se deforma.
 
 La orden de cualquier estado se convierte a velocidad lineal v y angular ω, y se limita cuánto pueden cambiar por segundo: 0.3 m/s² y 1.5 rad/s². Se limitan v y ω, y no cada rueda por separado, para que un giro se suavice sin cambiar de sentido. El cambio de seguir la pared a girar ante un obstáculo pasa a durar unos 0.4 s; en ese tiempo el robot avanza unos 2 cm más, con margen frente a los 0.25 m a los que gira la A1.
 
@@ -157,34 +157,34 @@ Al completar una vuelta el controlador pasa a un estado CAMBIAR_DE_PARED: gira e
 
 En CoppeliaSim (`prueba4_alterna`, 900 s), con la primera versión, que cambiaba al acumular ±360°, el robot deja la isla a los 119 s, recorre el contorno exterior pasando por todas las habitaciones y cambia de pared 4 veces (figura 6).
 
-**Cuándo se ha completado la vuelta.** El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° de golpe y cada esquina ∓90°. Por eso los ±360° pueden alcanzarse antes de cerrar la vuelta. Con otra semilla (`b2_alcance3_seed2`), el robot cambiaba de pared dos veces justo antes de doblar la punta del tabique que lleva al pasillo, y nunca volvía a recorrerlo. Un margen del 10 % (396°, `b3_vuelta396_seed2`) no cambió nada: el umbral se cruzaba en el mismo punto, 4 s después. La solución es comprobar que la vuelta se ha cerrado **por posición**, como en el algoritmo Bug1, que rodea el obstáculo hasta volver al punto donde lo encontró (Lumelsky y Stepanov, 1987). Al empezar a seguir la pared se guarda el punto de inicio (odometría corregida). La vuelta está completa cuando el robot se ha alejado más de 1 m de él y ha vuelto a menos de 0.5 m, con un giro acumulado de al menos 270°. Este mínimo descarta pasar junto al inicio por el otro lado de un tabique fino, con ≈ 180°. El signo del giro sigue diciendo si era una isla o el contorno. Si la vuelta no se cierra nunca, por ejemplo cuando la A1 pierde la pared y describe círculos, se cambia como último recurso al acumular 720°. Con este criterio (`b4_cierre_vuelta_seed2`), el primer cambio pasa de 359 s a 485 s, después de recorrer todo el contorno, pasillo incluido (figura 7: `docs/evidencias/mejora5_cierre_vuelta/`).
+**Cuándo se ha completado la vuelta.** El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° de golpe y cada esquina ∓90°. Por eso los ±360° pueden alcanzarse antes de cerrar la vuelta. Con otra semilla (`b2_alcance3_seed2`), el robot cambiaba de pared dos veces justo antes de doblar la punta del tabique que lleva al pasillo, y nunca volvía a recorrerlo. Un margen del 10 % (396°, `b3_vuelta396_seed2`) no cambió nada: el umbral se cruzaba en el mismo punto, 4 s después. La solución es comprobar que la vuelta se ha cerrado **por posición**, como en el algoritmo Bug1, que rodea el obstáculo hasta volver al punto donde lo encontró. Al empezar a seguir la pared se guarda el punto de inicio (odometría corregida). La vuelta está completa cuando el robot se ha alejado más de 1 m de él y ha vuelto a menos de 0.5 m, con un giro acumulado de al menos 270°. Este mínimo descarta pasar junto al inicio por el otro lado de un tabique fino, con ≈ 180°. El signo del giro sigue diciendo si era una isla o el contorno. Si la vuelta no se cierra nunca, por ejemplo cuando la A1 pierde la pared y describe círculos, se cambia como último recurso al acumular 720°. Con este criterio (`b4_cierre_vuelta_seed2`), el primer cambio pasa de 359 s a 485 s, después de recorrer todo el contorno, pasillo incluido (figura 7: `docs/evidencias/mejora5_cierre_vuelta/`).
 
 ## 6. Decisiones de diseño
-Cada decisión se tomó con una prueba en CoppeliaSim (sec. 7) y se apoya en la bibliografía (sec. 9):
+Cada decisión se tomó con una prueba en CoppeliaSim (sec. 7):
 
-| Decisión | Justificación | Fuente |
+| Decisión | Justificación | Fuente o evidencia |
 |---|---|---|
-| Odometría por encoders | Lo impone la restricción de la práctica (sec. 2). El modelo cinemático del robot diferencial con el giro medido de cada rueda es mejor que integrar las velocidades ordenadas, que ignoran la dinámica y los choques | Siegwart et al., cap. 5 |
-| Mapa probabilístico log-odds | Lo pide el enunciado (probabilidad por celda, prior 0.5); en log-odds, la regla de Bayes es una suma | Enunciado; Thrun et al., cap. 9 |
-| Ocupada en el impacto, libres en el rayo; recorte a [−5, 5] | Regla de impactos y fallos de Cartographer; el recorte evita saturar las celdas y permite corregirlas | Hess et al. (Cartographer) |
-| Celdas de 5 cm | Resolución de Cartographer; con 10 cm las paredes salen escalonadas (`a5_res010`) | Hess et al. (Cartographer); figura 8 |
+| Odometría por encoders | Lo impone la restricción de la práctica (sec. 2). El modelo cinemático del robot diferencial con el giro medido de cada rueda es mejor que integrar las velocidades ordenadas, que ignoran la dinámica y los choques | Sec. 2 y 3 |
+| Mapa probabilístico log-odds | Lo pide el enunciado (probabilidad por celda, prior 0.5); en log-odds, la regla de Bayes es una suma | Enunciado |
+| Ocupada en el impacto, libres en el rayo; recorte a [−5, 5] | Regla de impactos y fallos de Cartographer; el recorte evita saturar las celdas y permite corregirlas | Sec. 4.2 |
+| Celdas de 5 cm | Resolución de Cartographer; con 10 cm las paredes salen escalonadas (`a5_res010`) | Figura 8 |
 | Solo el Hokuyo | Publica los haces sin impacto (espacio libre); el SICK los descarta | Sec. 2.1 |
-| Corrección de deriva: scan matching contra el mapa + EKF | Sin ella, paredes dobles (`prueba1`, `a5_nocorr`); con ella, paredes simples (`prueba2_corr`) | EKF (Thrun et al., cap. 3); likelihood field (Thrun et al., §6.4); Olson (2009); Hess et al.; figura 2 |
-| Corregir en cada barrido | Con un umbral de mejora del 5 % solo se corrigieron 12 de 2292 barridos y volvieron las paredes dobles (`a5_gain5`) | Hess et al. (Cartographer alinea cada barrido); figura 3 |
-| Solo los impactos a menos de 3 m marcan ocupado | Un error de rumbo desplaza el impacto en proporción a la distancia; las paredes vistas solo de lejos se duplicaban (11 % de celdas fantasma en `prueba4_alterna`, 0.1 % con el límite) | Alcance máximo de Cartographer (`max_range`); figuras 4 y 5 |
+| Corrección de deriva: scan matching contra el mapa + EKF | Sin ella, paredes dobles (`prueba1`, `a5_nocorr`); con ella, paredes simples (`prueba2_corr`) | Sec. 3.1; figura 2 |
+| Corregir en cada barrido | Con un umbral de mejora del 5 % solo se corrigieron 12 de 2292 barridos y volvieron las paredes dobles (`a5_gain5`); Cartographer también alinea cada barrido | Sec. 3.1; figura 3 |
+| Solo los impactos a menos de 3 m marcan ocupado | Un error de rumbo desplaza el impacto en proporción a la distancia; las paredes vistas solo de lejos se duplicaban (11 % de celdas fantasma en `prueba4_alterna`, 0.1 % con el límite); como el alcance máximo (`max_range`) de Cartographer | Sec. 4.2; figuras 4 y 5 |
 | Rayos de impactos lejanos: margen de 0.3 m y sin rebajar celdas ocupadas | Sin ello, borraban las paredes marcadas de cerca (cobertura del 76 % frente al 90 %) | Sec. 4.2 y 7.2; figura 5 |
-| Rayo de un impacto cercano: margen de 0.1 m | Grosor de obstáculo α/2 del modelo inverso del sensor; el 73 % de los borrados de pared eran la celda de la superficie | Thrun, tabla 9.2; sec. 7.2 |
+| Rayo de un impacto cercano: margen de 0.1 m | Grosor de obstáculo α/2 del modelo inverso del sensor; el 73 % de los borrados de pared eran la celda de la superficie | Sec. 4.2 y 7.2 |
 | Controlador de la A1 como base, sin planificación de caminos | Lo pide el enunciado; la planificación es la tarea de la A3 | Enunciado; memoria de la A1 |
-| Mejoras 1–4 del controlador | Avanzar hasta una pared, vagar, seguir la pared más cercana y suavizar (sec. 5.1–5.4) | Brooks (1986) y Arkin (1989), para vagar; Siegwart et al., cap. 5, para el deslizamiento |
-| Mejora 5: cambiar de pared en cada vuelta completa | El robot daba vueltas a una isla (`prueba1`); el signo del giro acumulado distingue una isla del contorno | Seguimiento de paredes de los algoritmos Bug (Lumelsky y Stepanov, 1987); figura 6 |
-| Vuelta completa por cierre de posición | El giro acumulado no es monótono y llegaba a ±360° antes de cerrar la vuelta; el robot no volvía al pasillo (`b2`, `b3`) | Bug1 (Lumelsky y Stepanov, 1987); sec. 5.6; figura 7 |
+| Mejoras 1–4 del controlador | Avanzar hasta una pared, vagar, seguir la pared más cercana y suavizar los giros | Sec. 5.1–5.4 |
+| Mejora 5: cambiar de pared en cada vuelta completa | El robot daba vueltas a una isla (`prueba1`); el signo del giro acumulado distingue una isla del contorno | Sec. 5.6; figura 6 |
+| Vuelta completa por cierre de posición | El giro acumulado no es monótono y llegaba a ±360° antes de cerrar la vuelta; el robot no volvía al pasillo (`b2`, `b3`); como en Bug1, la vuelta se cierra al volver al punto de inicio | Sec. 5.6; figura 7 |
 | Fin al cerrar una vuelta interior y otra exterior | Criterio de parada sin planificación: para entonces ha recorrido paredes de los dos tipos | Sec. 5.5 |
 | Salida como array (`map.npz`) e imagen (`map.png`) | Lo recomienda el enunciado por compatibilidad con la A3. El array conserva la probabilidad, la resolución y el origen; la imagen permite ver el mapa | Enunciado |
 
 **Alternativas descartadas** (comparativa completa en `docs/PLAN_A2.md`, sec. 10):
 - **EKF-SLAM:** necesita landmarks puntuales, y la escena no los tiene.
-- **Filtro de partículas o FastSLAM sobre rejilla** (Thrun et al., cap. 13): más robusto, pero con un coste muy superior; la corrección incremental bastó.
-- **GraphSLAM o Cartographer completo, con cierre de bucles** (Thrun et al., cap. 11; Hess et al., 2016): es lo que mejor corrige el error acumulado, pero su coste no cabía en el plazo. Queda como mejora (sec. 8).
+- **Filtro de partículas o FastSLAM sobre rejilla:** más robusto, pero con un coste muy superior; la corrección incremental bastó.
+- **GraphSLAM o Cartographer completo, con cierre de bucles:** es lo que mejor corrige el error acumulado, pero su coste no cabía en el plazo. Queda como mejora (sec. 8).
 - **ICP de PythonRobotics:** exige el mismo número de puntos en los dos barridos, no rechaza los atípicos y no admite una estimación inicial.
 - **Exploración por fronteras con A\*:** es planificación de caminos, propia de la A3.
 - **Lidar SICK:** pierde el espacio libre (sec. 2.1).
@@ -335,7 +335,7 @@ Figuras:
 
 **Mejoras propuestas:**
 - exploración dirigida por el mapa (fronteras con planificación de caminos), que corresponde a la A3;
-- SLAM con cierre de bucles (GraphSLAM, Thrun et al., cap. 11, o Cartographer, Hess et al., 2016). Al volver a una zona ya vista, se alinearía el barrido con el mapa de entonces en una ventana amplia, y la restricción resultante se añadiría a un grafo con las poses de los barridos. Optimizar el grafo y reconstruir el mapa con las poses corregidas eliminaría el error acumulado, en vez de evitar que se escriba como hacen los ajustes del modelo del sensor. Con los datos en bruto que ya guarda cada ejecución, se podría hacer después de la simulación, sin repetirla;
+- SLAM con cierre de bucles (GraphSLAM o Cartographer). Al volver a una zona ya vista, se alinearía el barrido con el mapa de entonces en una ventana amplia, y la restricción resultante se añadiría a un grafo con las poses de los barridos. Optimizar el grafo y reconstruir el mapa con las poses corregidas eliminaría el error acumulado, en vez de evitar que se escriba como hacen los ajustes del modelo del sensor. Con los datos en bruto que ya guarda cada ejecución, se podría hacer después de la simulación, sin repetirla;
 - fusión de los sónares en el mapa (modelo de Moravec y Elfes);
 - mapa de costes con la distancia a los obstáculos (algoritmo brushfire) para la A3.
 
@@ -352,14 +352,8 @@ Se ha usado como referencia, sin copiarlo literalmente:
 [Si finalmente se copia código, indicar origen y propósito.]
 
 **Referencias** (verificar los datos):
-- R. C. Arkin. "Motor schema-based mobile robot navigation". *The International Journal of Robotics Research* 8(4), 1989.
-- J. E. Bresenham. "Algorithm for computer control of a digital plotter". *IBM Systems Journal* 4(1), 1965.
-- R. A. Brooks. "A robust layered control system for a mobile robot". *IEEE J. Robotics and Automation* 2(1), 1986.
-- W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". ICRA 2016. Parámetros de su implementación (`max_range`, `missing_data_ray_length`): https://google-cartographer.readthedocs.io/en/latest/configuration.html
-- V. J. Lumelsky, A. A. Stepanov. "Path-planning strategies for a point mobile automaton moving amidst unknown obstacles of arbitrary shape". *Algorithmica* 2, 1987.
-- H. Moravec, A. Elfes. "High resolution maps from wide angle sonar". ICRA 1985.
+- W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". ICRA 2016.
 - E. Olson. "Real-time correlative scan matching". ICRA 2009.
-- R. Siegwart, I. R. Nourbakhsh, D. Scaramuzza. *Introduction to Autonomous Mobile Robots*, 2.ª ed. MIT Press, 2011.
 - S. Thrun, W. Burgard, D. Fox. *Probabilistic Robotics*. MIT Press, 2005.
 
 ## Apéndice: código fuente

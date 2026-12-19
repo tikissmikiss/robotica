@@ -5,9 +5,8 @@ Mapa de ocupación probabilístico con representación log-odds
 (decisión D3 de docs/PLAN_A2.md).
 
 - Cada celda guarda l = log(p / (1 - p)). l = 0 es p = 0.5 (desconocido).
-- Actualización bayesiana en log-odds: l <- l + l_inv
-  (Thrun, Burgard y Fox, Probabilistic Robotics, cap. 9).
-- Regla por haz (Cartographer, Hess et al., 2016): la celda del impacto
+- Actualización bayesiana en log-odds: l <- l + l_inv.
+- Regla por haz de Cartographer (impactos y fallos): la celda del impacto
   se marca ocupada y las atravesadas entre el sensor y el impacto, libres.
 - Recorte a [L_MIN, L_MAX] para no saturar (p_min/p_max de Cartographer).
 

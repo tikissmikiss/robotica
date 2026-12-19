@@ -38,9 +38,8 @@ exterior, en cualquier orden; scripts/a2_mapping.py termina entonces.
 Mejoras sobre la A1 (ver D5):
   1. AVANZAR -> SEGUIR_PARED: sin pared a menos de 1 m a la izquierda, la
      A1 gira en círculos sin avanzar.
-  2. Vagar en AVANZAR (wander de Brooks, 1986; esquema noise de Arkin,
-     1989): en vez de ir recto, pequeños giros al azar; cada ejecución
-     llega a una pared distinta.
+  2. Vagar en AVANZAR (esquema wander/noise): en vez de ir recto, pequeños
+     giros al azar; cada ejecución llega a una pared distinta.
   3. Seguir la pared por el lado más cercano: la A1 solo sigue la pared
      izquierda; con una pared a la derecha tendría que dar la vuelta.
   4. Suavizar los giros y la velocidad (pendiente de la memoria de la A1):

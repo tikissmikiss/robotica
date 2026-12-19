@@ -80,7 +80,7 @@ MATCH_MIN_GAIN = 0.0         # corregir solo si la puntuación mejora la de la
 MATCH_MIN_OCCUPIED = 200     # celdas ocupadas mínimas en el mapa para alinear
 MATCH_MIN_HITS = 50          # impactos mínimos en el barrido
 MATCH_MAX_POINTS = 240       # impactos usados como mucho (submuestreo)
-# EKF (Thrun et al., cap. 3). Ruido de los encoders: la varianza del giro de cada
+# EKF. Ruido de los encoders: la varianza del giro de cada
 # rueda crece con lo que gira, Q = diag(k|Δφ_r|, k|Δφ_l|), en rad².
 EKF_WHEEL_NOISE = 0.002      # k, rad² por rad girado
 EKF_MEASUREMENT_STD = (0.03, 0.03, 0.02)   # m, m, rad: R del scan matching
