@@ -368,7 +368,8 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | Fichero | Contenido |
 |---|---|
 | `a2/params.py` | Parámetros ajustables del robot, el lidar y el mapa, agrupados y comentados |
-| `a2/odometry.py` | `Odometry`: pose por encoders (D2); `wrap_angle` |
+| `a2/odometry.py` | `Odometry`: pose por encoders (D2), que es también la predicción del EKF, y `correct()` (D7); `wrap_angle` |
+| `a2/scan_matching.py` | `MapMatcher`: scan matching del barrido contra el mapa (likelihood field + búsqueda correlativa en dos niveles; D7, 0.5) |
 | `a2/lidar.py` | Hokuyo: `beam_angles`/`BEAM_ORDERS` (orden de los haces), `hokuyo_to_points` (distancias → puntos del marco del robot) y `LidarMapper` (cuándo integrar un barrido en el mapa) |
 | `a2/occupancy_grid.py` | `OccupancyGrid`: log-odds, trazado de rayos y máscaras libre/ocupado/desconocido (D3) |
 | `a2/map_io.py` | `save_map`/`load_map` (npz, png, pgm + yaml; D4) e imágenes del mapa con la trayectoria |
@@ -381,6 +382,8 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 
 - Argumentos de `scripts/a2_mapping.py`: `--res`, `--size`, `--l-occ`, `--l-free`, `--lidar-order`, `--max-time` (600 s por defecto), `--snapshot`, `--out`, `--name`, `--show` y `--seed` (azar del controlador; en `scripts/a2_fakesim.py` fija también el ruido del lidar).
 - `maps/`: mapas generados, que **sí se versionan** porque son la entrada de la A3.
+  - `maps/final/`: el mapa definitivo para la A3; `maps/report/`: tablas y figuras de `a2_report.py`.
+- `docs/evidencias/`: figuras que justifican las decisiones (fase 3, mejora 5, vista cenital), citadas en 0.5, D5 y 0.3.
 
 ## 6b. Estado de la implementación (19/12)
 - **Hecho:** odometría, mapa log-odds, guardado y registro de ejecuciones (ficheros en la sección 6).
