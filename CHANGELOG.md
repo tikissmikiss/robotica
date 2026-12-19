@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scripts `a2_mapping.py`, `a2_calibrate_lidar.py`, `a2_fakesim.py` and `a2_report.py`
 - Optional dependency group `report` (matplotlib)
 - `a2_calibrate_lidar.py` checks the beam order and angles against the vision sensor packets, which is conclusive wherever the robot is
+- Odometry drift correction (phase 3): scan matching against the map (`a2/scan_matching.py`, likelihood field + two-level correlative search) fused with an EKF in `Odometry`; on by default, `--no-correct` disables it
+- Controller improvement 5: the robot changes wall after every full loop (±360° accumulated turn), alternating interior walls and the outer boundary
+- `a2_fakesim.py --slip` to simulate wheel slip; the fake sonars are now cones
 
 ### Fixed
 

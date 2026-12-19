@@ -3,17 +3,24 @@ controller.py
 
 Controlador del robot: el de la práctica A1, ampliado con mejoras para
 explorar (decisión D5 de docs/PLAN_A2.md). No planifica caminos: eso es
-de la práctica A3. Solo usa los sónares.
+de la práctica A3. Usa los sónares y el rumbo estimado por la odometría.
 
-  Estado        Qué hace                        Pasa a
-  ------------  ------------------------------  ----------------------------------
-  AVANZAR       vaga: avanza a FORWARD_SPEED    SEGUIR_PARED si hay un obstáculo
-                cambiando de giro al azar         delante (< WALL_FOUND_FRONT) o a
-                cada WANDER_PERIOD                un lado (< WALL_FOUND_SIDE); la
-                                                  pared se sigue por el lado en que
-                                                  está más cerca
-  SEGUIR_PARED  controlador de la A1 por ese    (se queda)
-                lado (izquierda o derecha)
+  Estado            Qué hace                     Pasa a
+  ----------------  ---------------------------  ------------------------------
+  AVANZAR           vaga: avanza a FORWARD_SPEED SEGUIR_PARED si hay un
+                    cambiando de giro al azar      obstáculo delante (<
+                    cada WANDER_PERIOD             WALL_FOUND_FRONT) o a un lado
+                                                   (< WALL_FOUND_SIDE; no durante
+                                                   WALL_EXIT_CLEAR s tras cambiar
+                                                   de pared); la pared se sigue
+                                                   por el lado más cercano
+  SEGUIR_PARED      controlador de la A1 por ese CAMBIAR_DE_PARED cuando el giro
+                    lado (izquierda o derecha)     acumulado llega a ±WALL_LOOP_TURN
+                                                   (+: ha rodeado una isla; -: ha
+                                                   recorrido el contorno exterior)
+  CAMBIAR_DE_PARED  gira en el sitio hacia el    AVANZAR al girar WALL_EXIT_TURN
+                    lado contrario de la pared     con el frente libre (o al girar
+                                                   WALL_EXIT_MAX_TURN)
 
 La orden de cualquier estado pasa después por el suavizado (_smooth).
 
@@ -29,6 +36,16 @@ Mejoras sobre la A1 (ver D5):
      la A1 salta de golpe de avanzar (1.0, 1.0) a girar casi parado
      (-0.8, +0.3). Los saltos hacen patinar las ruedas y la odometría
      deriva; se limitan las aceleraciones lineal y angular.
+  5. Cambiar de pared en cada vuelta completa (idea del usuario, 19/12).
+     Siguiendo una pared por la derecha, el robot gira hacia la derecha
+     al rodear un obstáculo aislado (+360° hacia la pared por vuelta) y
+     hacia la izquierda al recorrer el contorno de la habitación (-360°);
+     por la izquierda, al revés. El giro acumulado desde que empezó a
+     seguir la pared (odometría) dice cuándo ha dado una vuelta entera y
+     a qué: al llegar a ±360° el robot gira hacia el lado contrario de la
+     pared y vuelve a AVANZAR hasta otra pared. Así alterna entre paredes
+     interiores y el contorno exterior, siempre en bucle, y no se queda
+     dando vueltas a la misma pared.
 
 Al dejar de ver la pared NO se vuelve a AVANZAR. Al llegar de frente a una
 pared, la A1 gira y la deja en el lado contrario al que sigue, donde no
@@ -50,9 +67,12 @@ Licencia GPL-3.0-or-later (ver a2/__init__.py).
 import random
 from enum import Enum
 
+from .odometry import wrap_angle
 from .params import (FORWARD_SPEED, MAX_ANGULAR_ACCEL, MAX_LINEAR_ACCEL,
-                     WALL_FOUND_FRONT, WALL_FOUND_SIDE, WANDER_PERIOD,
-                     WANDER_TURN_MAX, WHEEL_BASE, WHEEL_RADIUS)
+                     WALL_EXIT_CLEAR, WALL_EXIT_MAX_TURN, WALL_EXIT_SPEED,
+                     WALL_EXIT_TURN,
+                     WALL_FOUND_FRONT, WALL_FOUND_SIDE, WALL_LOOP_TURN,
+                     WANDER_PERIOD, WANDER_TURN_MAX, WHEEL_BASE, WHEEL_RADIUS)
 
 LEFT, RIGHT = 'IZQ', 'DER'   # lado de la pared que se sigue
 
@@ -60,6 +80,7 @@ LEFT, RIGHT = 'IZQ', 'DER'   # lado de la pared que se sigue
 class State(Enum):
     AVANZAR = 'AVANZAR'
     SEGUIR_PARED = 'SEGUIR_PARED'
+    CAMBIAR_DE_PARED = 'CAMBIAR_DE_PARED'
 
 
 class Controller:
@@ -73,6 +94,10 @@ class Controller:
         self.wander_until = 0.0      # cuándo elegir el siguiente
         self.last_t = 0.0            # } última orden enviada, para el
         self.last_vw = (0.0, 0.0)    # } suavizado (el robot arranca parado)
+        self.last_heading = None     # rumbo del paso anterior (odometría)
+        self.turned = 0.0            # giro acumulado en el estado actual
+        self.ignore_sides_until = 0.0
+        self.loops = {'interior': 0, 'exterior': 0}   # vueltas completas
 
     @property
     def label(self):
@@ -81,18 +106,27 @@ class Controller:
             return f'{self.state.value}_{self.side}'
         return self.state.value
 
-    def step(self, t, sonar):
-        '''Velocidades de las ruedas (w_r, w_l) para este paso.'''
+    def step(self, t, sonar, heading):
+        '''Velocidades de las ruedas (w_r, w_l) para este paso.
+        heading: rumbo estimado del robot (rad), para medir cuánto gira.'''
+        if self.last_heading is not None:
+            self.turned += wrap_angle(heading - self.last_heading)
+        self.last_heading = heading
+
         if self.state is State.AVANZAR:
             wheels = self._avanzar(t, sonar)
+        elif self.state is State.SEGUIR_PARED:
+            wheels = self._seguir_pared(t, sonar)
         else:
-            wheels = self._follow_wall(sonar)
+            wheels = self._cambiar_de_pared(t, sonar)
         return self._smooth(t, wheels)
 
     # --- Estados ------------------------------------------------------------
     def _avanzar(self, t, sonar):
         front = min(sonar[2:6])
         sides = min(sonar[0], sonar[1], sonar[6], sonar[7])
+        if t < self.ignore_sides_until:
+            sides = 1.0            # recién cambiado de pared: solo el frente
         if front < WALL_FOUND_FRONT or sides < WALL_FOUND_SIDE:
             self.side = _nearest_side(sonar)
             self._go_to(State.SEGUIR_PARED, t)
@@ -102,6 +136,33 @@ class Controller:
             self.wander_turn = self.rng.uniform(-WANDER_TURN_MAX, WANDER_TURN_MAX)
             self.wander_until = t + self.rng.uniform(*WANDER_PERIOD)
         return _drive(FORWARD_SPEED, self.wander_turn)
+
+    def _seguir_pared(self, t, sonar):
+        # Giro acumulado HACIA la pared: a la izquierda si la pared está a la
+        # izquierda, a la derecha si está a la derecha.
+        toward_wall = self.turned if self.side == LEFT else -self.turned
+        if abs(toward_wall) >= WALL_LOOP_TURN:
+            self.loops['interior' if toward_wall > 0 else 'exterior'] += 1
+            self._go_to(State.CAMBIAR_DE_PARED, t)
+            return self._cambiar_de_pared(t, sonar)
+        return self._follow_wall(sonar)
+
+    def _cambiar_de_pared(self, t, sonar):
+        '''Girar en el sitio hacia el lado contrario de la pared y volver a
+        AVANZAR, sin reaccionar a los lados durante WALL_EXIT_CLEAR s.
+        Se sigue girando mientras haya un obstáculo delante (hasta
+        WALL_EXIT_MAX_TURN): si no, AVANZAR volvería a engancharse a la
+        misma pared en el paso siguiente (maps/prueba3_alterna, t = 349 s).'''
+        front_clear = min(sonar[2:6]) >= WALL_FOUND_FRONT
+        turned = abs(self.turned)
+        if ((turned >= WALL_EXIT_TURN and front_clear)
+                or turned >= WALL_EXIT_MAX_TURN):
+            self.ignore_sides_until = t + WALL_EXIT_CLEAR
+            self.wander_until = t          # elegir un vagabundeo nuevo
+            self._go_to(State.AVANZAR, t)
+            return self._avanzar(t, sonar)
+        away = -1.0 if self.side == LEFT else 1.0    # +: a la izquierda
+        return _drive(0.0, away * WALL_EXIT_SPEED)
 
     # --- Ayudantes ------------------------------------------------------------
     def _smooth(self, t, wheels):
@@ -125,6 +186,7 @@ class Controller:
     def _go_to(self, state, t):
         old = self.label
         self.state = state
+        self.turned = 0.0            # el giro se mide desde el cambio
         self.transitions.append((round(t, 2), old, self.label))
 
 

@@ -31,6 +31,7 @@ from a2 import LidarMapper, OccupancyGrid, Odometry, params
 from a2.controller import Controller
 from a2.lidar import BEAM_ORDERS
 from a2.run_recorder import RunRecorder
+from a2.scan_matching import MapMatcher
 
 
 def parse_args(args=None):
@@ -46,6 +47,10 @@ def parse_args(args=None):
                    help='log-odds que se suma a cada celda atravesada (< 0)')
     p.add_argument('--lidar-order', choices=BEAM_ORDERS, default='ccw',
                    help='orden de los haces del Hokuyo (ver la calibración)')
+    p.add_argument('--correct', action=argparse.BooleanOptionalAction,
+                   default=True,
+                   help='corregir la deriva de la odometría con scan matching '
+                        '+ EKF (fase 3); --no-correct: odometría pura')
     p.add_argument('--max-time', type=float, default=600.0,
                    help='tiempo máximo de simulación (s)')
     p.add_argument('--snapshot', type=float, default=30.0,
@@ -78,7 +83,8 @@ def main(args=None):
 
     odometry = Odometry()
     grid = OccupancyGrid(a.size, a.res, a.l_occ, a.l_free)
-    mapper = LidarMapper(grid, a.lidar_order)
+    matcher = MapMatcher() if a.correct else None
+    mapper = LidarMapper(grid, a.lidar_order, matcher)
     controller = Controller(seed=a.seed)
 
     # Ctrl+C solo activa una bandera que el bucle mira entre pasos. Si
@@ -109,11 +115,13 @@ def main(args=None):
             pose = odometry.update(sim.getJointPosition(robot.left_motor),
                                    sim.getJointPosition(robot.right_motor))
             # El lidar solo se lee cuando el mapa pide un barrido (tras
-            # moverse 5 cm o girar 3°): leerlo en cada paso es caro.
+            # moverse 5 cm o girar 3°): leerlo en cada paso es caro. Con
+            # --correct, add_scan corrige antes la pose de la odometría.
             if mapper.needs_scan(pose):
-                mapper.add_scan(read_lidar(robot), pose)
+                pose = mapper.add_scan(read_lidar(robot), odometry)
 
-            robot.set_wheel_velocities(*controller.step(t, robot.get_sonar()))
+            robot.set_wheel_velocities(
+                *controller.step(t, robot.get_sonar(), pose[2]))
             recorder.record(t, pose, grid, controller)
 
             if t >= a.max_time:
@@ -126,7 +134,8 @@ def main(args=None):
         signal.signal(signal.SIGINT, previous_handler)
         # Primero el mapa, que no depende de la conexión con el simulador:
         # si el socket ha fallado, al menos se guarda.
-        recorder.save(grid, odometry, controller, end_reason, vars(a))
+        recorder.save(grid, odometry, controller, end_reason, vars(a),
+                      matcher.stats if matcher else None)
         try:
             robot.set_wheel_velocities(0.0, 0.0)
             coppelia.stop_simulation()

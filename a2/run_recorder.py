@@ -68,8 +68,10 @@ class RunRecorder:
             cv2.imshow('A2 - mapa', self._image(pose, grid, margin=40))
             cv2.waitKey(1)
 
-    def save(self, grid, odometry, controller, end_reason, params):
-        '''Guardar el mapa y map.json al terminar la ejecución.'''
+    def save(self, grid, odometry, controller, end_reason, params,
+             matcher_stats=None):
+        '''Guardar el mapa y map.json al terminar la ejecución.
+        matcher_stats: estadísticas del scan matching (fase 3), o None.'''
         self.coverage.append((round(self.t, 2), round(grid.known_area(), 3)))
         info = {
             'name': os.path.basename(os.path.normpath(self.folder)),
@@ -81,6 +83,9 @@ class RunRecorder:
             'distance_m': round(odometry.distance, 3),
             'rotation_rad': round(odometry.rotation, 3),
             'final_pose': [round(v, 4) for v in odometry.pose],
+            'odometry_corrections': odometry.corrections,
+            'matcher': matcher_stats,
+            'wall_loops': controller.loops,
             'transitions': controller.transitions,
             'coverage': self.coverage,
         }

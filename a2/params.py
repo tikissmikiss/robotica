@@ -36,6 +36,26 @@ OCC_PROB = 0.65              # p > OCC_PROB   -> celda ocupada
 SCAN_MIN_MOVE = 0.05         # m    } solo se integra un barrido si el robot
 SCAN_MIN_TURN = math.radians(3)  #  } se ha movido o girado al menos esto
 
+# --- Corrección de la deriva, fase 3 (a2/scan_matching.py, a2/odometry.py) ----
+# Scan matching contra el mapa: búsqueda en una rejilla de poses alrededor
+# de la odometría (docs/PLAN_A2.md, guía 0.5), en dos niveles: gruesa y
+# después fina alrededor del mejor candidato grueso (± un paso grueso).
+MATCH_XY_SPAN = 0.10         # m    } x e y: ± MATCH_XY_SPAN en pasos de
+MATCH_XY_STEP = 0.025        # m    } MATCH_XY_STEP
+MATCH_TH_SPAN = math.radians(3.0)   # } giro: ± MATCH_TH_SPAN en pasos de
+MATCH_TH_STEP = math.radians(0.5)   # } MATCH_TH_STEP
+MATCH_FINE_XY_STEP = 0.005          # m   } pasos del nivel fino
+MATCH_FINE_TH_STEP = math.radians(0.1)  # }
+MATCH_SIGMA = 0.05           # m, anchura del likelihood field
+MATCH_MIN_SCORE = 0.3        # media de S mínima para fiarse del encaje (0-1)
+MATCH_MIN_OCCUPIED = 200     # celdas ocupadas mínimas en el mapa para alinear
+MATCH_MIN_HITS = 50          # impactos mínimos en el barrido
+MATCH_MAX_POINTS = 240       # impactos usados como mucho (submuestreo)
+# EKF (diap. 3.3-21). Ruido de los encoders: la varianza del giro de cada
+# rueda crece con lo que gira, Q = diag(k|Δφ_r|, k|Δφ_l|), en rad².
+EKF_WHEEL_NOISE = 0.002      # k, rad² por rad girado
+EKF_MEASUREMENT_STD = (0.03, 0.03, 0.02)   # m, m, rad: R del scan matching
+
 # --- Controlador (a2/controller.py) -------------------------------------------
 FORWARD_SPEED = 0.15         # m/s en AVANZAR
 WANDER_TURN_MAX = 0.3        # rad/s } vagar en AVANZAR: cada WANDER_PERIOD s
@@ -45,3 +65,16 @@ WALL_FOUND_FRONT = 0.5       # m  } AVANZAR -> SEGUIR_PARED si hay un obstáculo
 WALL_FOUND_SIDE = 0.25       # m  } delante o a un lado a menos de esto
 MAX_LINEAR_ACCEL = 0.3       # m/s²   } suavizado: lo que pueden cambiar por
 MAX_ANGULAR_ACCEL = 1.5      # rad/s² } segundo la velocidad lineal y la de giro
+WALL_LOOP_TURN = math.radians(360)  # giro acumulado siguiendo una pared que
+                             # indica una vuelta completa: +360° hacia la pared
+                             # = rodear una isla (pared interior); -360° = el
+                             # contorno exterior. En ambos casos se cambia de
+                             # pared (decisión del usuario, 19/12)
+WALL_EXIT_TURN = math.radians(90)  # al cambiar de pared, giro en el sitio
+                             # hacia el lado contrario de la pared
+WALL_EXIT_MAX_TURN = math.radians(270)  # se sigue girando mientras haya
+                             # un obstáculo delante, hasta este giro
+WALL_EXIT_SPEED = 0.6        # rad/s, velocidad de ese giro
+WALL_EXIT_CLEAR = 4.0        # s tras el giro en los que AVANZAR no reacciona
+                             # a obstáculos laterales (sí a los de delante),
+                             # para no volver a engancharse a la misma pared

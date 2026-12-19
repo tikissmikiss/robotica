@@ -16,7 +16,10 @@ Uso:
     python scripts/a2_fakesim.py [--show] [--max-time 300] [--seed 1]
 
 Los argumentos se pasan a a2_mapping.py; --seed fija además el ruido del
-lidar falso.
+lidar falso. --slip F (solo del simulador falso) hace que el encoder derecho
+cuente un F·100 % de más, para provocar deriva y probar la corrección
+(--correct/--no-correct). Al final imprime la pose real en el marco del
+mapa, para compararla con "final_pose" de map.json.
 
 Salida por defecto: <raíz del proyecto>/results/simulation_<AAAAMMDD_HHMMSS>/
 (se puede cambiar con --out y --name). results/ está en .gitignore: son
@@ -53,6 +56,8 @@ SONAR_RING = 0.2                    # m del origen del robot a los sónares
 SONAR_ANGLES = np.radians([90, 50, 30, 10, -10, -30, -50, -90,
                            -90, -130, -150, -170, 170, 150, 130, 90])
 SONAR_RANGE = 1.0                   # m; sin obstáculo devuelve este valor
+SONAR_HALF_CONE = math.radians(10)  # semiapertura del cono de cada sónar
+SONAR_CONE_RAYS = 5                 # rayos por cono
 LIDAR_BEAMS = 684
 LIDAR_RANGE = 5.0                   # m; sin obstáculo devuelve este valor
 LIDAR_NOISE = 0.005                 # m, desviación típica
@@ -98,8 +103,9 @@ class World:
     de las ruedas y los sensores están en el origen del robot, AXLE_OFFSET
     por detrás del eje.'''
 
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, slip=0.0):
         self.occupied, self.origin = build_world()
+        self.slip = slip         # el encoder derecho cuenta (1 + slip) veces
         x, y, theta = START_POSE
         self.axle_x = x + AXLE_OFFSET * math.cos(theta)
         self.axle_y = y + AXLE_OFFSET * math.sin(theta)
@@ -122,13 +128,13 @@ class World:
         w = WHEEL_RADIUS * (self.w_right - self.w_left) / WHEEL_BASE
         if self._try_move(v, w):
             self.q_left += self.w_left * DT
-            self.q_right += self.w_right * DT
+            self.q_right += self.w_right * DT * (1 + self.slip)
         else:
             self.collisions += 1
             if self._try_move(0.0, w):              # al menos girar
                 turn = w * WHEEL_BASE / 2 / WHEEL_RADIUS * DT
                 self.q_left -= turn
-                self.q_right += turn
+                self.q_right += turn * (1 + self.slip)
         self.t += DT
 
     def _try_move(self, v, w):
@@ -225,8 +231,14 @@ class FakeP3DX:
         self.world.w_right, self.world.w_left = w_r, w_l
 
     def get_sonar(self):
-        distances = self.world.raycast(SONAR_ANGLES, SONAR_RANGE,
-                                       offset=SONAR_RING)
+        '''Cada sónar es un cono, como los sensores de proximidad de la
+        escena: la distancia mínima de SONAR_CONE_RAYS rayos repartidos en
+        ± SONAR_HALF_CONE. Con un solo rayo por sónar, la punta de un tabique
+        fino podía quedar entre dos sónares y el robot chocaba sin verla.'''
+        spread = np.linspace(-SONAR_HALF_CONE, SONAR_HALF_CONE, SONAR_CONE_RAYS)
+        angles = (SONAR_ANGLES[:, None] + spread[None, :]).ravel()
+        distances = self.world.raycast(angles, SONAR_RANGE, offset=SONAR_RING)
+        distances = distances.reshape(len(SONAR_ANGLES), -1).min(axis=1)
         return [float(d) for d in np.minimum(distances, SONAR_RANGE)]
 
     def get_lidar(self):
@@ -242,21 +254,36 @@ def main(argv):
     # --seed fija el azar del controlador (en a2_mapping.py) y también el
     # ruido del lidar falso.
     seed = int(argv[argv.index('--seed') + 1]) if '--seed' in argv else None
+    # --slip es solo del simulador falso: se quita antes de pasar los
+    # argumentos a a2_mapping.py.
+    slip = 0.0
+    if '--slip' in argv:
+        i = argv.index('--slip')
+        slip = float(argv[i + 1])
+        del argv[i:i + 2]
     if '--out' not in argv:
         argv += ['--out', os.path.relpath(RESULTS_DIR)]
     if '--name' not in argv:
         argv += ['--name', f'simulation_{datetime.now():%Y%m%d_%H%M%S}']
 
-    FakeCoppelia.world = World(seed)
+    FakeCoppelia.world = World(seed, slip)
     a2_mapping.Coppelia = FakeCoppelia
     a2_mapping.P3DX = FakeP3DX
     a2_mapping.main(argv)
 
+    # Pose real final en el marco del mapa (la pose inicial), para comparar
+    # con la estimada ("final_pose" de map.json). Solo el simulador falso
+    # puede hacerlo: en CoppeliaSim no se lee la pose del robot.
     world = FakeCoppelia.world
     x, y, theta = world.sensor_pose
+    x0, y0, theta0 = START_POSE
+    c, s = math.cos(theta0), math.sin(theta0)
+    map_x = c * (x - x0) + s * (y - y0)
+    map_y = -s * (x - x0) + c * (y - y0)
+    map_theta = wrap_angle(theta - theta0)
     print(f'*** simulador falso: {world.collisions} pasos con choque; pose '
-          f'real final (marco del mundo) = ({x:.2f}, {y:.2f}, '
-          f'{math.degrees(wrap_angle(theta)):.0f}°)')
+          f'real final en el marco del mapa = ({map_x:+.3f}, {map_y:+.3f}, '
+          f'{math.degrees(map_theta):+.1f}°)')
 
 
 if __name__ == '__main__':

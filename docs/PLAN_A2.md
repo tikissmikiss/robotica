@@ -9,7 +9,12 @@
 ### 0.1 Estado al cambiar de equipo (18/12)
 - El código de la fase 1 (odometría, mapa log-odds y guardado) está escrito (sección 6b) y **solo se ha probado con el simulador falso** `scripts/a2_fakesim.py`.
 - **El 18/12 se eliminó la planificación de caminos** (fronteras + A*): es la tarea de la práctica A3 y queda fuera del alcance de la A2 (decisión del usuario). El controlador es ahora **el de la A1, sin cambios**. Las mejoras para explorar se añadirán poco a poco sobre él (D5).
-- **Nunca se ha ejecutado contra CoppeliaSim.** Lo siguiente es la puesta en marcha real (0.3).
+- **19/12: puesta en marcha en CoppeliaSim 4.10** (0.3), en el equipo de José:
+  - lidar calibrado (`ccw`, ángulos exactos corregidos);
+  - `maps/prueba1` (odometría pura): paredes dobles → **fase 3 implementada** (scan matching + EKF, 0.5), y `maps/prueba2_corr` sale con paredes nítidas;
+  - el robot daba vueltas a una isla → **mejora 5** del controlador (D5): cambiar de pared en cada vuelta completa;
+  - Ctrl+C robusto.
+- Un stash de este equipo (`stash@{0}`, 18/12) contiene trabajo anterior a la reorganización del código. Por decisión del usuario, **no es válido** lo que contradiga este plan; solo se han recuperado del stash la comprobación del lidar con los paquetes de los sensores de visión, el arreglo del Ctrl+C y la puntuación vectorizada del *likelihood field*.
 - **Pregunta abierta al profesor** (se le pregunta el 19/12): ¿la A3 dará objetivos en coordenadas del mundo? Ver sección 9. Anotar aquí la respuesta: _pendiente_.
 
 ### 0.2 Instalación
@@ -68,7 +73,25 @@ Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José
    - **Resultado (19/12, `maps/prueba1`, `--seed 1`, 600 s, odometría pura, controlador A1 + mejoras 1–4):**
      - A t = 90 s el mapa está limpio (`snapshots/t0090.png`). A los 600 s aparecen **paredes dobles**: varias copias del contorno exterior giradas unos grados entre sí (`map_traj.png`). La deriva es sobre todo angular: el robot gira 74 rad en 600 s.
      - → **Hace falta la fase 3** (D7, guía 0.5).
-     - Controlador: a los 5.6 s pasa a `SEGUIR_PARED_DER` y ya no sale. Sigue por la derecha el tramo central del tabique horizontal, que es una isla (tiene huecos en los dos extremos), y le da vueltas durante los 600 s. El área se estanca: 48 m² a 90 s y 57 m² a 600 s, con 53.9 m recorridos. Es la limitación anotada en D5 ("puede dar vueltas a una isla").
+     - Controlador: a los 5.6 s pasa a `SEGUIR_PARED_DER` y ya no sale. Sigue por la derecha el tramo central del tabique horizontal, que es una isla (tiene huecos en los dos extremos), y le da vueltas durante los 600 s. El área se estanca: 48 m² a 90 s y 57 m² a 600 s, con 53.9 m recorridos. Es la limitación anotada en D5 ("puede dar vueltas a una isla"). → Mejora 5 de D5.
+   - **Resultado con la fase 3 (19/12, `maps/prueba2_corr`, misma semilla y mismo controlador; trayectoria idéntica, 53.9 m):**
+     - **Paredes simples y nítidas.** Las vueltas sucesivas a la isla se superponen en la trayectoria estimada, mientras que en `prueba1` se separaban. Comparación: `docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`.
+     - Se corrigieron 1533 de 1536 barridos (3 al principio, con el mapa vacío). Corrección máxima en un barrido: 4.6 cm y 0.7°. Corrección acumulada: 15.9 m y 3.4 rad (195°), lo que da una idea de la deriva que habría acumulado la odometría pura.
+     - Área: 52.0 m² con corrección frente a 57.1 m² sin ella. Los ≈ 5 m² de más de `prueba1` eran copias giradas del contorno, fuera de la escena.
+     - Duración: 621 s reales para 600 s simulados (`prueba1`: 376 s). La corrección cuesta ≈ 27 ms por barrido.
+   - **Resultado con la mejora 5 (19/12, `maps/prueba3_alterna`, `--seed 1 --max-time 900`, con corrección):**
+     - Deja la isla a los 118.7 s (vuelta "interior"), encuentra el contorno exterior a los 126.5 s y lo sigue por la izquierda **pasando por todas las habitaciones**. A los 345.8 s cuenta una vuelta "exterior" y cambia de pared.
+     - El mapa queda completo: todas las paredes y tabiques de la escena, con paredes simples (`docs/evidencias/mejora5_coppelia_prueba2_vs_prueba3.png`). 74.6 m recorridos; 2207 de 2210 barridos corregidos, con un máximo de 5.4 cm y 1.3°.
+     - El área conocida (52.3 m²) apenas cambia respecto a `prueba2_corr` (52.0 m²): desde la isla central, el lidar (5 m) ya veía casi toda la escena de 10 × 5 m. La diferencia está en la calidad: en `prueba2_corr` muchas paredes solo se veían de lejos y de refilón; en `prueba3_alterna` se ven todas de cerca, enteras y por las dos caras. **El área no basta como métrica**; hay que comparar las figuras.
+     - Problema: tras el cambio de pared de los 345.8 s, al acabar el giro de 90° había un obstáculo delante y a los 0.05 s volvió a engancharse a la misma pared exterior. Después dio otra vuelta al contorno hasta los 900 s (las poses de t = 150 s y t = 660 s coinciden: una vuelta al contorno tarda ≈ 510 s).
+     - Cambio: en `CAMBIAR_DE_PARED` el robot sigue girando mientras haya un obstáculo delante (< `WALL_FOUND_FRONT`), hasta 270° (`WALL_EXIT_MAX_TURN`). En el simulador falso los resultados no cambian (5 semillas, 900 s): allí nunca había un obstáculo delante al salir. Se comprueba en `maps/prueba4_alterna`.
+     - Nota: el giro acumulado a lo largo del contorno no es monótono. Rodear la punta de un tabique suma ±180° y cada esquina ∓90°, así que los ±360° pueden alcanzarse antes de completar la vuelta (aquí, a los 220 s de una vuelta de 510 s). No es un problema: el objetivo es no repetir la misma pared indefinidamente.
+   - **Resultado con el giro hasta tener el frente libre (19/12, `maps/prueba4_alterna`, misma semilla, 900 s):** hasta los 345.8 s es idéntico a `prueba3_alterna`.
+     - Después sigue girando hasta tener el frente libre (349.7 s), avanza y a los 362.3 s encuentra **otra** pared, que sigue por la derecha.
+     - 4 cambios de pared (1 isla, 3 contorno exterior), alternando lados y zonas.
+     - Mapa completo y nítido: 52.6 m², 73.8 m recorridos, 2286 de 2289 barridos corregidos (máximo 5.1 cm y 2.6°).
+     - Comparación: `docs/evidencias/mejora5_coppelia_prueba3_vs_prueba4.png`. Vista cenital de la escena (sensor de visión ortográfico temporal, que no lee la pose del robot): `docs/evidencias/escena_cenital.png`.
+     - **Con esto el mapa ya es una representación correcta de la escena**: todas las paredes, tabiques y obstáculos altos, sin paredes dobles. Candidatos a `maps/final/`: `prueba3_alterna` o `prueba4_alterna`.
 5. **Ajustes** si el comportamiento no es bueno (tabla de 0.4).
 6. **Comparativas para la memoria** (sección 8). Comandos:
    ```bash
@@ -100,7 +123,27 @@ Todos los parámetros están en **`a2/params.py`**, agrupados y comentados. Algu
 | `getFloatArrayProperty` falla | La escena abierta no es la del Hokuyo, o el lidar no se llama `/PioneerP3DX/lidar` |
 | El robot gira en sentido contrario al esperado | Comprobar que `set_wheel_velocities(w_r, w_l)` recibe primero la rueda **derecha** |
 
-### 0.5 Si hace falta la fase 3 (corrección de deriva), guía de implementación
+### 0.5 Fase 3 (corrección de deriva): implementada el 19/12
+Se implementó porque `maps/prueba1` salió con paredes dobles (0.3, paso 4). Se sigue la guía de abajo, con los cambios de esta lista. Cada cambio tiene su evidencia.
+- **Ficheros:**
+  - `a2/scan_matching.py`, clase `MapMatcher`: `match(grid, pose, puntos_con_impacto)` devuelve la pose corregida o `None`.
+  - `a2/odometry.py`: `Odometry` propaga la covarianza del EKF en cada `update()` y tiene `correct(z)`.
+  - `a2/lidar.py`: `LidarMapper.add_scan(ranges, odometry)` alinea el barrido con el mapa *antes* de `grid.update`, corrige la odometría con el EKF e integra el barrido con la pose corregida. Devuelve esa pose.
+  - `scripts/a2_mapping.py`: flag `--correct/--no-correct`. Va **activado por defecto**, porque la prueba 1 demostró que hace falta; `--no-correct` da la odometría pura para compararlas en la memoria.
+  - Parámetros: `MATCH_*` y `EKF_*` en `a2/params.py`. Estadísticas de cada ejecución: campo `matcher` de `map.json`.
+- **Cambio 1. Criterio de aceptación.** La guía decía "aceptar solo si mejora la puntuación de la odometría en más de un 5–10 %". Ahora se corrige **en cada barrido**, salvo que la mejor pose tenga una puntuación media menor que `MATCH_MIN_SCORE` = 0.3 (encaje no fiable: zona nueva u obstáculo movido) o que el mapa o el barrido tengan pocos datos.
+  - Evidencia (simulador falso, `--slip 0.02 --seed 4`, 300 s): con el umbral del 5 % solo se aceptaron 49 de 671 barridos. El error de un barrido (≈ 0.17° de giro) es demasiado pequeño para superar ese umbral, así que se acumulaba. El mapa se integraba deformado y el *matcher* acababa alineando con un mapa ya deformado. La pose final quedó a **3.3 m y 54°** de la real (área "inventada": 85.7 m² frente a ≈ 72).
+  - Con la corrección en cada barrido, la misma prueba termina a **0.24 m y 3.6°** (72.7 m²) y la semilla 1 a 0.14 m y 3.4° (73.9 m²). Sin deslizamiento, el error es de 1.8 cm y 0.4°.
+  - Es lo que hace Cartographer: alinear cada barrido con el submapa (diap. 3.4-7).
+- **Cambio 2. Búsqueda en dos niveles.** Primero la rejilla gruesa de la guía (±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5°: 1053 poses). Después, una fina alrededor de la mejor (± medio paso grueso, en pasos de 0.5 cm y 0.1°: 125 poses). Así la corrección no queda cuantizada a 2.5 cm y 0.5°, que es más que el error de un barrido. Es la búsqueda correlativa multirresolución de Olson (ICRA 2009).
+- **Cambio 3. Campo de distancias en cada llamada** (la guía proponía recalcularlo cada ~1 s): en 600 × 600 celdas, `distanceTransform` + `exp` cuestan ≈ 5.5 ms, así que no compensa complicar el código con una caché.
+  - Coste total: ≈ 27 ms por barrido (búsqueda gruesa 19 ms, en `float32`).
+- **EKF:** como en la guía. `Q = diag(k|Δφ_r|, k|Δφ_l|)` con k = `EKF_WHEEL_NOISE` = 0.002 rad²/rad, y `R = diag(0.03², 0.03², 0.02²)`. El estado es el punto medio del eje, y la medida (pose del lidar) se pasa a ese punto.
+- **Evidencias:**
+  - `docs/evidencias/fase3_fakesim_slip2.png`: simulador falso con un 2 % de deslizamiento. De izquierda a derecha: sin corrección (semilla 1), con corrección (semilla 1) y con corrección sin deslizamiento (semilla 4).
+  - Resultados en CoppeliaSim: ver el paso 4 de 0.3 y la sección 6b.
+
+Guía original:
 - Nuevo módulo `a2/scan_matching.py` con `match(grid, pose_odom, pts, hit) -> (pose_corr, score)`:
   1. `occ = grid.occupied_mask()`.
   2. `D = cv2.distanceTransform((~occ).astype(np.uint8), cv2.DIST_L2, 5) * grid.res`, la distancia en metros al obstáculo más cercano. Se puede recalcular cada ~1 s, no en cada paso.
@@ -240,7 +283,7 @@ Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda e
   - En CoppeliaSim pasará lo mismo si el robot arranca sin pared a menos de 1 m a su izquierda.
 - **Mejoras:** se añaden una a una. Cada una se prueba en el simulador falso y aquí se anota qué problema resuelve y su efecto en la cobertura. Ninguna puede usar planificación de caminos (D6).
   - El controlador tiene azar (vagar en `AVANZAR`): `--seed` lo fija. En el simulador falso fija también el ruido del lidar.
-  - **Versión actual (18/12, decisión del usuario):** A1 + mejoras 1 a 4; el robot no deja nunca la pared. Todavía sin probar: el usuario ejecuta las pruebas a mano.
+  - **Versión actual (19/12):** A1 + mejoras 1 a 5. Las mejoras 1 a 4 se probaron en CoppeliaSim en `maps/prueba1` y `maps/prueba2_corr`; la 5, en `maps/prueba3_alterna`.
   1. **Máquina de estados `AVANZAR` → `SEGUIR_PARED`** (`Controller` en `a2/controller.py`). Es la mejora que dejó pendiente la A1.
      - Pasa a `SEGUIR_PARED` con un obstáculo delante (sónares 2–5) a menos de 0.5 m (`WALL_FOUND_FRONT`) o a un lado (sónares 0–1 o 6–7) a menos de 0.25 m (`WALL_FOUND_SIDE`).
      - No se vuelve a `AVANZAR` al perder la pared, por lo aprendido en la versión anterior (abajo).
@@ -253,12 +296,21 @@ Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda e
      - `Controller._smooth` convierte la orden de cualquier estado a (v, ω) y limita cuánto cambian por segundo: 0.3 m/s² (`MAX_LINEAR_ACCEL`) y 1.5 rad/s² (`MAX_ANGULAR_ACCEL`). Se limitan v y ω, y no cada rueda, para que un giro se suavice sin cambiar de sentido.
      - El cambio de seguir recto (v ≈ 0.10 m/s) a girar ante una pared (ω ≈ −0.32 rad/s) pasa a tardar ≈ 0.4 s (8 pasos) en vez de 1. En ese tiempo el robot avanza ≈ 2 cm más hacia la pared, con margen frente a los 0.25 m a los que gira la A1.
      - El robot arranca parado y acelera hasta la velocidad de `AVANZAR` en ≈ 0.5 s.
+  5. **Cambiar de pared en cada vuelta completa** (19/12; petición del usuario, que quería que siguiera la pared exterior; la alternancia es idea suya).
+     - Problema (CoppeliaSim, `maps/prueba1` y `maps/prueba2_corr`): el robot se engancha al tramo central del tabique horizontal, que es una isla, y le da vueltas los 600 s. El mapa se queda en 52–57 m².
+     - Fundamento (topológico): siguiendo una pared por la derecha, al rodear una isla el robot gira hacia la pared, −360° por vuelta. Al recorrer el contorno de la habitación gira hacia el otro lado, +360°. Por la izquierda es al revés. El giro acumulado desde que empezó a seguir la pared, calculado con el rumbo de la odometría (corregida), dice cuándo ha dado una vuelta completa y si era a una pared interior o a la exterior. No necesita el mapa ni planificar.
+     - Comportamiento: en `SEGUIR_PARED`, al llegar a ±360° (`WALL_LOOP_TURN`) pasa a `CAMBIAR_DE_PARED`. Gira 90° en el sitio hacia el lado contrario de la pared (`WALL_EXIT_TURN`) y vuelve a `AVANZAR`. Durante 4 s (`WALL_EXIT_CLEAR`) no reacciona a obstáculos laterales, solo a los de delante, para no volver a engancharse a la misma pared. Así alterna paredes interiores y el contorno exterior, siempre en bucle. `map.json` guarda las vueltas de cada tipo (`wall_loops`) y las transiciones.
+     - Si la A1 pierde la pared, gira en círculos de ≈ 0.22 m hacia el lado de la pared. Eso también cuenta como vuelta "interior" a los 360°, y el robot vuelve a `AVANZAR`: es justo lo que conviene.
+     - Primera versión: solo se dejaban las islas, con un umbral de 300°. En el simulador falso no hubo ningún falso positivo en el contorno exterior (5 semillas, 400 s; `docs/evidencias/mejora5_fakesim_solo_islas_400s.png`). Después se cambió a la alternancia en los dos sentidos con 360°, por petición del usuario.
+     - Simulador falso, 900 s, 5 semillas, con corrección: 91.6, 70.4, 91.5, 91.6 y 70.6 m² (de ≈ 94), 0 choques. Hubo de 1 a 3 cambios de pared por ejecución, casi todos al completar el contorno exterior. Las dos semillas de ≈ 70 m² no llegaron a entrar en una habitación (`docs/evidencias/mejora5_fakesim_alterna_900s.png`).
+     - Cambio en el simulador falso que se descubrió al probarla: con la semilla 1, el robot se quedaba encajado contra la punta de un tabique de 10 cm (4450 pasos con choque; `docs/evidencias/fakesim_sonar_un_rayo_atasco.png`). Cada sónar falso era un solo rayo y la punta cabía entre los rayos de ±10°. Ahora cada sónar es un cono de ±10° (5 rayos, el mínimo), como los sensores de proximidad de la escena. No afecta a CoppeliaSim.
+     - Resultado en CoppeliaSim: ver 0.3, paso 4 (`maps/prueba3_alterna`).
   - **Probado y eliminado** (18/12, decisiones del usuario):
      - *Salida con giro aleatorio de 90–180°* cuando el mapa no crecía 0.25 m² en 30 s (con `AVANZAR` recto, siempre por la izquierda). No aportaba área (74.0 m², 5 semillas): tras cada salida se enganchaba a otra pared de la misma zona.
      - *Salida hacia el hueco más libre del lidar* (> 3 m en ±10°, tras 10 s en la pared, sin volver hacia donde llegó; idea del Tangent Bug). 77.6 m² de media (66.8–86.4, 5 semillas, 600 s). Con 2 semillas acababa dando vueltas a la columna redonda de la habitación grande. Al usuario no le gustó cómo navegaba.
      - *Salida cuando el mapa no crecía, girando 90° y alternando el lado de la siguiente pared.* Se quitó sin llegar a probarla.
      - *Criterio de fin*: paraba el robot si el mapa no crecía 0.25 m² en 120 s; las 5 semillas terminaban solas a los 278–295 s. La ejecución termina por `--max-time` (600 s por defecto) o al parar la simulación.
-  - Limitación de la versión actual: una vez en la pared la sigue hasta el final, así que puede repetir el mismo perímetro o dar vueltas a una isla.
+  - Limitación de las mejoras 1–4 (resuelta con la 5): una vez en la pared la seguía hasta el final, así que podía repetir el mismo perímetro o dar vueltas a una isla.
   - Pendiente: detección de atascos y maniobra de escape, es decir, retroceder y girar un ángulo aleatorio (esquema *Noise* de Arkin, diap. 2.1-18).
 - **Lo aprendido en la versión anterior** (commit `999ffd2`, modo `wall` con las tres mejoras):
   - En el simulador falso cubría ≈ 74 de los 94 m² en 400 s.
@@ -283,6 +335,8 @@ Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda e
   - Corrección con `z = pose del scan matching` y `H = I` (3×3), `R` ≈ diag(0.03², 0.03², 0.02²).
   - Son las cinco ecuaciones de la diapositiva 21.
 - Solo se implementa si en las pruebas de la fase 1 aparecen paredes dobles o un desplazamiento visible del mapa. En cualquier caso, la memoria compara el mapa con y sin corrección.
+- **Decisión del 19/12: implementada**, porque `maps/prueba1` mostró paredes dobles. Implementación, cambios respecto a la guía y evidencias en 0.5; resultado en CoppeliaSim en 0.3, paso 4.
+  - Sin cierre de bucles: el mapa es coherente localmente, pero su marco puede derivar despacio respecto al mundo.
 - Descartados por tiempo y aplicabilidad:
   - EKF-SLAM con landmarks: no hay landmarks.
   - FastSLAM o filtro de partículas sobre rejilla (diap. 3.2-8/14).
@@ -318,28 +372,29 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 - Argumentos de `scripts/a2_mapping.py`: `--res`, `--size`, `--l-occ`, `--l-free`, `--lidar-order`, `--max-time` (600 s por defecto), `--snapshot`, `--out`, `--name`, `--show` y `--seed` (azar del controlador; en `scripts/a2_fakesim.py` fija también el ruido del lidar).
 - `maps/`: mapas generados, que **sí se versionan** porque son la entrada de la A3.
 
-## 6b. Estado de la implementación (18/12)
+## 6b. Estado de la implementación (19/12)
 - **Hecho:** odometría, mapa log-odds, guardado y registro de ejecuciones (ficheros en la sección 6).
   - El 18/12 se reorganizó el código para que sea fácil de leer y se eliminó la planificación de caminos (D6).
-  - El controlador es la A1 con cuatro mejoras: `AVANZAR` → `SEGUIR_PARED`, vagar en `AVANZAR`, seguir la pared por el lado más cercano y suavizar los giros y la velocidad (D5).
+  - El controlador es la A1 con cinco mejoras: `AVANZAR` → `SEGUIR_PARED`, vagar en `AVANZAR`, seguir la pared por el lado más cercano, suavizar los giros y la velocidad, y cambiar de pared en cada vuelta completa (D5).
   - Se corrigió el `free_thresh` del `map.yaml` (D4).
+  - 19/12: fase 3 (scan matching + EKF, `a2/scan_matching.py`, 0.5), ángulos exactos del lidar y Ctrl+C robusto.
 - Salidas de cada ejecución en `maps/<nombre>/`:
   - `map.npz`, `map.png`, `map_traj.png`, `map.pgm` + `map.yaml` (ROS).
-  - `map.json` con parámetros, métricas y curva de cobertura.
+  - `map.json` con parámetros, métricas, curva de cobertura, estadísticas del scan matching (`matcher`) y vueltas a paredes (`wall_loops`).
   - `snapshots/tNNNN.png`, una captura cada 30 s.
-- **Probado SOLO con un simulador 2D falso, no con CoppeliaSim.** CoppeliaSim no estaba instalado en el equipo de desarrollo.
-  - El simulador falso tiene un mundo de 12 × 8 m (≈ 94 m² libres) con 3 habitaciones, el Hokuyo y los sónares por trazado de rayos, y encoders. Sustituye `Coppelia` y `P3DX` dentro de `a2_mapping`. Está en el repo como `scripts/a2_fakesim.py`.
+- Evidencias de las decisiones (figuras para la memoria): `docs/evidencias/`; qué muestra cada una, en 0.5 y en D5.
+- **En CoppeliaSim (19/12):** calibración (0.3, paso 2), `maps/prueba1`, `maps/prueba2_corr` y `maps/prueba3_alterna` (0.3, paso 4).
+- **Simulador 2D falso** (`scripts/a2_fakesim.py`): mundo de 12 × 8 m (≈ 94 m² libres) con 3 habitaciones, el Hokuyo y los sónares (en cono) por trazado de rayos, y encoders, con un deslizamiento opcional (`--slip`). Sustituye `Coppelia` y `P3DX` dentro de `a2_mapping`. Resultados históricos:
   - A1 pura (semilla 4, 400 s): gira en círculos en el punto de salida; 33.9 m², 0 choques (D5).
   - A1 + mejora 1: 74.0 m², 0 choques; el mapa deja de crecer a los ≈ 150 s (D5).
   - A1 + mejora 1 + salida aleatoria (eliminada): 74.0 m² de media (5 semillas).
   - A1 + mejora 1 + salida hacia el hueco más libre (eliminada): 77.6 m² de media (66.8–86.4, 5 semillas, 600 s). Con 2 de las 5 semillas quedaba dando vueltas a una columna (D5).
-  - Versión actual (A1 + vagar + pared por el lado más cercano, sin salir nunca de ella + suavizado): sin probar todavía.
-  - Con la versión anterior, la odometría acababa con ≈ 6 cm de error frente a la pose real. En el simulador falso no hay deslizamiento, así que en CoppeliaSim la deriva será mayor.
+  - A1 + mejoras 1–4 (semilla 4, 300 s): 72.0 m², 0 choques.
+  - A1 + mejoras 1–5 con corrección (900 s, 5 semillas): 70.4–91.6 m², 0 choques (D5, mejora 5).
+  - Fase 3 con un 2 % de deslizamiento: ver 0.5.
 - **Pendiente:**
-  1. Añadir las mejoras del controlador (D5), probándolas en el simulador falso.
-  2. En CoppeliaSim: `python scripts/a2_calibrate_lidar.py` para fijar `--lidar-order`.
-  3. En CoppeliaSim: `python scripts/a2_mapping.py --show` y comprobar que el mapa sale sin paredes dobles. Si salen, pasar a la fase 3 (D7).
-  4. Ajustar umbrales y ejecutar las comparativas de la sección 8.
+  1. Ajustar umbrales y ejecutar las comparativas de la sección 8 en CoppeliaSim.
+  2. Elegir el mapa definitivo y copiarlo a `maps/final/`.
 
 ## 7. Fases y calendario (entrega el domingo 20/12)
 1. **Fase 0 (viernes)**: entorno (`python -m venv .venv`, `pip install -e .`, CoppeliaSim 4.10), calibración del lidar, actualización de `AGENTS.md` con la restricción de la pose y la referencia a este plan.
@@ -404,8 +459,9 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | Mejora 2: vagar en AVANZAR | Ir siempre recto lleva siempre a la misma pared; pequeños giros al azar varían a qué pared llega y, por tanto, el recorrido | Diap. 2.1-13/18 (*wander*, esquema *Noise* de Arkin) |
 | Mejora 3: seguir la pared por el lado más cercano | La A1 solo sigue la pared izquierda; con la pared a la derecha tendría que dar la vuelta. La A1 por la derecha es la misma función con los sónares reflejados | Diap. 1.5-6 (seguir paredes) |
 | Mejora 4: suavizar giros y velocidad | Los saltos bruscos de la A1 hacen patinar las ruedas, y el deslizamiento es la principal fuente de error de la odometría, que deforma el mapa (paredes dobles). Limitar las aceleraciones lineal y angular lo reduce | Memoria A1 (mejora pendiente); diap. 3.2-20/24 (la deriva de la odometría produce mapas incoherentes) |
-| Otras mejoras | [PENDIENTE: una fila por mejora, con el problema que resuelve] | Diap. 2.1-13/18 |
-| Corrección de deriva solo si hace falta | Coste frente a beneficio. Descartados EKF-SLAM (no hay landmarks), FastSLAM y Graph SLAM (coste) | Diap. 3.2, 3.3-21, 3.4-7; sec. 10 |
+| Mejora 5: cambiar de pared en cada vuelta completa (±360°) | En CoppeliaSim el robot daba vueltas a una isla los 600 s. El giro acumulado siguiendo una pared distingue una isla (hacia la pared) del contorno exterior (hacia fuera); en ambos casos se cambia de pared y así se alternan paredes interiores y exteriores | Diap. 1.5-6/11 (seguir paredes, sus limitaciones), 2.1-13/18 (FSM de comportamientos); `maps/prueba1`, `maps/prueba3_alterna` |
+| Corrección de deriva (scan matching contra el mapa + EKF) | Hizo falta: `maps/prueba1` con paredes dobles y `maps/prueba2_corr` nítido. Descartados EKF-SLAM (no hay landmarks), FastSLAM y Graph SLAM (coste) | Diap. 3.2, 3.3-21, 3.4-7; Thrun §6.4; Olson 2009; sec. 10 y 0.5 |
+| Corregir en cada barrido (no solo si mejora un 5 %) | Con el umbral, el error pequeño de cada barrido se acumulaba y el mapa se deformaba (3.3 m y 54° de error en el simulador falso; 0.24 m y 3.6° corrigiendo siempre) | Diap. 3.4-7 (Cartographer alinea cada barrido); 0.5 |
 | Salida en PGM + YAML | Formato estándar, compatible con la A3, recomendado por el enunciado | Enunciado; ROS map_server |
 
 ### 11.2 Huecos que hay que cubrir (sobre todo con pruebas en CoppeliaSim)

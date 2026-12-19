@@ -83,11 +83,16 @@ class LidarMapper:
     Solo se integra un barrido cuando el robot se ha movido SCAN_MIN_MOVE o
     girado SCAN_MIN_TURN desde el anterior: con el robot parado, repetir el
     mismo barrido no aporta información y cuesta cálculo.
+
+    Con un `matcher` (fase 3, a2/scan_matching.py), antes de integrar el
+    barrido se alinea con el mapa y la pose se corrige con el EKF: así el
+    barrido se integra con la pose corregida y no deforma el mapa.
     '''
 
-    def __init__(self, grid, beam_order='ccw'):
+    def __init__(self, grid, beam_order='ccw', matcher=None):
         self.grid = grid
         self.beam_order = beam_order
+        self.matcher = matcher
         self.last_pose = None       # pose del último barrido integrado
 
     def needs_scan(self, pose):
@@ -99,10 +104,18 @@ class LidarMapper:
         turned = abs(wrap_angle(pose[2] - theta0))
         return moved > SCAN_MIN_MOVE or turned > SCAN_MIN_TURN
 
-    def add_scan(self, ranges, pose):
-        '''Integrar un barrido (lista de distancias) tomado en `pose`.'''
+    def add_scan(self, ranges, odometry):
+        '''Integrar un barrido (lista de distancias) tomado en la pose actual
+        de `odometry`, corrigiéndola antes si hay matcher. Devuelve la pose
+        con la que se ha integrado.'''
+        pose = odometry.pose
         if not ranges:
-            return
+            return pose
         points, hit = hokuyo_to_points(ranges, self.beam_order)
+        if self.matcher is not None:
+            measured = self.matcher.match(self.grid, pose, points[hit])
+            if measured is not None:
+                pose = odometry.correct(measured)
         self.grid.update(pose, points, hit)
         self.last_pose = pose
+        return pose
