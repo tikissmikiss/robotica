@@ -9,8 +9,9 @@ save_map() crea:
                     cargar con load_map() (A3)
   <base>.png        probabilidad en grises (blanco libre, negro ocupado)
   <base>_traj.png   igual, con la trayectoria estimada en azul
-  <base>.pgm/.yaml  formato de ROS map_server (https://wiki.ros.org/map_server):
-                    254 libre, 0 ocupado, 205 desconocido
+
+Es lo que recomienda el enunciado para la A3: un array (.npz) y una imagen
+de mapa de bits (.png) (D4).
 
 En todas las imágenes, el eje y del mapa apunta hacia arriba (la fila 0 de
 la imagen es la y máxima).
@@ -28,17 +29,6 @@ import numpy as np
 from .occupancy_grid import OccupancyGrid
 from .params import FREE_PROB, OCC_PROB
 
-PGM_FREE = 254
-PGM_OCCUPIED = 0
-PGM_UNKNOWN = 205
-
-# Umbrales del .yaml. map_server convierte cada píxel en p = (255 - píxel) / 255:
-# libre (254) -> p = 0.004, desconocido (205) -> p = 0.196, ocupado (0) -> p = 1.
-# Con los valores por defecto de ROS se recuperan las tres clases tal cual.
-# Con free_thresh = FREE_PROB (0.35), lo desconocido se leería como libre.
-ROS_OCCUPIED_THRESH = 0.65
-ROS_FREE_THRESH = 0.196
-
 BLUE = (255, 0, 0)       # colores en BGR (OpenCV)
 RED = (0, 0, 255)
 
@@ -54,21 +44,6 @@ def save_map(grid, base, trajectory=()):
                         free_prob=FREE_PROB, occ_prob=OCC_PROB)
     cv2.imwrite(base + '.png', grayscale(grid))
     cv2.imwrite(base + '_traj.png', draw(grid, trajectory=trajectory))
-    _save_ros_map(grid, base)
-
-
-def _save_ros_map(grid, base):
-    pgm = np.full(grid.L.shape, PGM_UNKNOWN, dtype=np.uint8)
-    pgm[grid.free_mask()] = PGM_FREE
-    pgm[grid.occupied_mask()] = PGM_OCCUPIED
-    cv2.imwrite(base + '.pgm', np.flipud(pgm))     # fila 0 = y máxima
-    with open(base + '.yaml', 'w', encoding='utf-8') as f:
-        f.write(f'image: {os.path.basename(base)}.pgm\n'
-                f'resolution: {grid.res}\n'
-                f'origin: [{grid.origin[0]:.4f}, {grid.origin[1]:.4f}, 0.0]\n'
-                f'negate: 0\n'
-                f'occupied_thresh: {ROS_OCCUPIED_THRESH}\n'
-                f'free_thresh: {ROS_FREE_THRESH}\n')
 
 
 def load_map(path):

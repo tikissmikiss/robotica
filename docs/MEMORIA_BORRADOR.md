@@ -107,10 +107,9 @@ La probabilidad se recupera como p = 1 − 1/(1 + eˡ). Una celda se considera l
 El scan matching sí usa todos los impactos, también los lejanos, porque son los que mejor fijan el giro.
 
 ### 4.3 Formato de salida
-Para cada ejecución se guarda:
-- `map.npz`: log-odds, celdas observadas, resolución, origen, trayectoria y umbrales libre/ocupado;
-- `map.png`: probabilidad en escala de grises (`map_traj.png`: igual, con la trayectoria estimada);
-- `map.pgm` + `map.yaml`: formato de mapas de ROS map_server (254 libre, 0 ocupado, 205 desconocido), directamente utilizable para planificar en la A3. El YAML lleva los umbrales por defecto de ROS (0.65 / 0.196), con los que el gris 205 se lee como desconocido y no como libre.
+El enunciado recomienda, por compatibilidad con la A3, guardar el mapa en un array o en una imagen de mapa de bits. Para cada ejecución se guardan los dos:
+- `map.npz` (array): log-odds, celdas observadas, resolución, origen, trayectoria y umbrales libre/ocupado. Se vuelve a cargar con `a2.load_map()`, que es lo que usará la A3;
+- `map.png` (mapa de bits): probabilidad en escala de grises, con blanco libre, negro ocupado y gris desconocido (`map_traj.png`: igual, con la trayectoria estimada).
 
 ## 5. Controlador
 El punto de partida es el **controlador de la A1, sin cambios**. Sigue la pared izquierda con los sónares 0 y 1 a unos 0.25 m mediante una corrección proporcional, y gira a la derecha casi parado si el frente (sónares 2–5) está a menos de 0.25 m.
@@ -180,7 +179,7 @@ Cada decisión se tomó con una prueba en CoppeliaSim (sec. 7) y se apoya en el 
 | Mejora 5: cambiar de pared en cada vuelta completa | El robot daba vueltas a una isla (`prueba1`); el signo del giro acumulado distingue una isla del contorno | Diap. 1.5-6/11, 2.1-13; figura 6 |
 | Vuelta completa por cierre de posición | El giro acumulado no es monótono y llegaba a ±360° antes de cerrar la vuelta; el robot no volvía al pasillo (`b2`, `b3`) | Sec. 5.6; figura 7 |
 | Fin al cerrar una vuelta interior y otra exterior | Criterio de parada sin planificación: para entonces ha recorrido paredes de los dos tipos | Sec. 5.5 |
-| Salida en PGM + YAML | Formato estándar de ROS map_server, recomendado por el enunciado y utilizable en la A3 | Enunciado |
+| Salida como array (`map.npz`) e imagen (`map.png`) | Lo recomienda el enunciado por compatibilidad con la A3. El array conserva la probabilidad, la resolución y el origen; la imagen permite ver el mapa | Enunciado |
 
 **Alternativas descartadas** (comparativa completa en `docs/PLAN_A2.md`, sec. 10):
 - **EKF-SLAM:** necesita landmarks puntuales, y la escena no los tiene.
@@ -328,7 +327,7 @@ Figuras:
 - **Borrado residual de paredes.** Con los ajustes del modelo del sensor, las celdas de pared que se borran durante el recorrido (y se recuperan al volver a verlas) bajan un 40 %. Quedan las que borran los rayos cercanos casi rasantes y los haces sin impacto que rozan las puntas de los tabiques. El mapa final no las pierde.
 
 **Conclusiones** (propuesta de redacción; revisar):
-- Se ha construido un mapa de ocupación probabilístico de la escena sin usar la pose del simulador, solo con los encoders y el lidar. El mapa final (`maps/final/`) coincide con la escena real: el 99.9 % de sus celdas ocupadas está sobre un obstáculo real, no hay paredes dobles y cubre el 97.9 % de las paredes. Se guarda en el formato de ROS map_server, listo para la A3.
+- Se ha construido un mapa de ocupación probabilístico de la escena sin usar la pose del simulador, solo con los encoders y el lidar. El mapa final (`maps/final/`) coincide con la escena real: el 99.9 % de sus celdas ocupadas está sobre un obstáculo real, no hay paredes dobles y cubre el 97.9 % de las paredes. Se guarda como array y como imagen de mapa de bits, listo para la A3.
 - La odometría sola no basta: su deriva angular duplica las paredes en pocos minutos. Alinear cada barrido con el propio mapa y fusionarlo con un EKF (un SLAM incremental, sin cierre de bucles) la corrige en la práctica.
 - Con la pose corregida, lo que más afecta a la calidad del mapa es el modelo del sensor. Limitar a 3 m los impactos que marcan ocupado y no dejar que los rayos borren las paredes ya marcadas eliminó las paredes dobles residuales.
 - El controlador de la A1, con cinco mejoras sencillas y sin planificación, recorre toda la escena y sabe cuándo terminar. El recorrido depende del azar, y con algunas semillas una habitación queda sin visitar; la exploración dirigida por el mapa es el paso natural de la A3.
@@ -349,7 +348,6 @@ Figuras:
 
 Se ha usado como referencia, sin copiarlo literalmente:
 - PythonRobotics (A. Sakai, licencia MIT, https://github.com/AtsushiSakai/PythonRobotics): la función `bresenham` de `Mapping/lidar_to_grid_map`, algoritmo de referencia del trazado de rayos.
-- Formato PGM/YAML de ROS map_server (https://wiki.ros.org/map_server), para la compatibilidad con la A3.
 
 [Si finalmente se copia código, indicar origen y propósito.]
 

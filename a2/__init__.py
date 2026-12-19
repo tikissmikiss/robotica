@@ -9,7 +9,7 @@ están en docs/PLAN_A2.md.
   odometry.py        pose estimada con los encoders de las ruedas
   lidar.py           barridos del Hokuyo -> puntos, e integración en el mapa
   occupancy_grid.py  mapa de ocupación log-odds
-  map_io.py          guardar, cargar y dibujar mapas (npz, png, pgm + yaml)
+  map_io.py          guardar, cargar y dibujar mapas (npz y png)
   run_recorder.py    registro y resultados de una ejecución
   controller.py      controlador del robot (por ahora, el de la A1)
 

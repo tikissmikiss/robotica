@@ -311,11 +311,7 @@ x += ds*cos(th + dth/2); y += ds*sin(th + dth/2); th = wrap(th + dth)
 Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda en `maps/<nombre>/`:
 - `map.npz`: `logodds`, `observed`, `resolution`, `origin` (esquina inferior izquierda, en metros), `trajectory` y los umbrales `free_prob`/`occ_prob`. Se vuelve a cargar con `a2.load_map()`.
 - `map.png`: escala de grises de la probabilidad, como la figura del enunciado (blanco libre, negro ocupado, gris desconocido). `map_traj.png` es igual, con la trayectoria estimada en azul.
-- `map.pgm` + `map.yaml` en formato ROS map_server (https://wiki.ros.org/map_server):
-  - Valores: 254 libre, 0 ocupado, 205 desconocido.
-  - Se aplica `np.flipud` al guardar (fila 0 = y máxima).
-  - YAML con `image`, `resolution`, `origin: [x, y, 0]`, `negate: 0`, `occupied_thresh: 0.65` y `free_thresh: 0.196`.
-  - Los umbrales del YAML son los de ROS por defecto, **no** los del mapa. map_server lee cada píxel como p = (255 − píxel)/255, y el gris 205 da p = 0.196. Con `free_thresh` = 0.35, lo desconocido se leería como libre. La versión del commit `999ffd2` tenía ese error; se corrigió el 18/12.
+- **Sin salida para ROS** (decisión del usuario, 19/12, noche): hasta entonces se guardaba también `map.pgm` + `map.yaml`, el formato de mapas de ROS. No usamos ROS, y el enunciado solo recomienda, por compatibilidad con la A3, «que los datos se almacenen en un array o que se genere un fichero en un formato gráfico de mapa de bits»: `map.npz` y `map.png`. Se quitó del código (`a2/map_io.py`) y se borraron los 50 ficheros de `maps/`. La A3 carga `map.npz` con `a2.load_map()`, que ya tiene la resolución y el origen.
 - Además, `map.json` con métricas y `snapshots/` con capturas del mapa cada 30 s, que sirven como figuras para la memoria (`a2/run_recorder.py`).
 
 ### D5. Controlador: el de la A1, ampliado poco a poco (diap. 2.1)
@@ -446,7 +442,7 @@ Línea base de todas las ejecuciones anteriores: `docs/evidencias/evaluacion_lin
 **Recorrido (mejora 5, ver D5).** Con la semilla 2 el robot no volvía al pasillo. El margen del 10 % en el giro no cambió nada y se pasó al cierre de vuelta por posición, más el criterio de parada. Evidencias: `docs/evidencias/mejora5_cierre_vuelta/`.
 
 ## 5. Dependencias
-- Ya en `pyproject.toml`: `coppeliasim-zmqremoteapi-client`, `numpy` y `opencv-python`. **No hacen falta dependencias nuevas**: OpenCV cubre el guardado PNG/PGM (`cv2.imwrite`), la visualización en vivo (`cv2.imshow` + `waitKey(1)`) y, si se hace la fase 3, la transformada de distancia (`cv2.distanceTransform`).
+- Ya en `pyproject.toml`: `coppeliasim-zmqremoteapi-client`, `numpy` y `opencv-python`. **No hacen falta dependencias nuevas**: OpenCV cubre el guardado PNG (`cv2.imwrite`), la visualización en vivo (`cv2.imshow` + `waitKey(1)`) y, si se hace la fase 3, la transformada de distancia (`cv2.distanceTransform`).
 - Opcional: `matplotlib`, para las figuras de la memoria (`pip install -e ".[report]"`).
 - No usar `PythonRobotics/requirements.txt`: fija versiones que ya exigen Python ≥ 3.12. Las funciones se copian con atribución (licencia MIT).
 - Descartados: `roboticstoolbox-python` (demasiadas dependencias; puede servir en la A3), `open3d`/`small_gicp` (3D) y BreezySLAM (no está en PyPI).
@@ -463,7 +459,7 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | `a2/scan_matching.py` | `MapMatcher`: scan matching del barrido contra el mapa (likelihood field + búsqueda correlativa en dos niveles; D7, 0.5) |
 | `a2/lidar.py` | Hokuyo: `beam_angles`/`BEAM_ORDERS` (orden de los haces), `hokuyo_to_points` (distancias → puntos del marco del robot) y `LidarMapper` (cuándo integrar un barrido en el mapa) |
 | `a2/occupancy_grid.py` | `OccupancyGrid`: log-odds, trazado de rayos y máscaras libre/ocupado/desconocido (D3) |
-| `a2/map_io.py` | `save_map`/`load_map` (npz, png, pgm + yaml; D4) e imágenes del mapa con la trayectoria |
+| `a2/map_io.py` | `save_map`/`load_map` (npz y png; D4) e imágenes del mapa con la trayectoria |
 | `a2/run_recorder.py` | `RunRecorder`: trayectoria, curva de cobertura, capturas, vista en vivo y `map.json` |
 | `a2/controller.py` | Controlador: la A1 sin cambios (`a1_wall_follow`) y las mejoras (`Controller`, máquina de estados con su tabla al principio; D5) |
 | `scripts/a2_mapping.py` | Bucle principal (D1): encoders → odometría → mapa → controlador → ruedas |
@@ -481,10 +477,9 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 - **Hecho:** odometría, mapa log-odds, guardado y registro de ejecuciones (ficheros en la sección 6).
   - El 18/12 se reorganizó el código para que sea fácil de leer y se eliminó la planificación de caminos (D6).
   - El controlador es la A1 con cinco mejoras: `AVANZAR` → `SEGUIR_PARED`, vagar en `AVANZAR`, seguir la pared por el lado más cercano, suavizar los giros y la velocidad, y cambiar de pared en cada vuelta completa (D5).
-  - Se corrigió el `free_thresh` del `map.yaml` (D4).
   - 19/12: fase 3 (scan matching + EKF, `a2/scan_matching.py`, 0.5), ángulos exactos del lidar y Ctrl+C robusto.
 - Salidas de cada ejecución en `maps/<nombre>/`:
-  - `map.npz`, `map.png`, `map_traj.png`, `map.pgm` + `map.yaml` (ROS).
+  - `map.npz`, `map.png` y `map_traj.png`.
   - `map.json` con parámetros, métricas, curva de cobertura, estadísticas del scan matching (`matcher`) y vueltas a paredes (`wall_loops`).
   - `snapshots/tNNNN.png`, una captura cada 30 s.
 - Evidencias de las decisiones (figuras para la memoria): `docs/evidencias/`; qué muestra cada una, en 0.5 y en D5.
@@ -523,7 +518,6 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
   - Bresenham (1965).
   - Hess et al. (2016), Cartographer.
   - Moravec y Elfes (1985).
-  - ROS map_server.
 
 ## 9. Preguntas abiertas
 - ¿La A3 dará objetivos en coordenadas del mundo? Si es así, habrá que alinear el mapa con el mundo y preguntar al profesor si se puede usar la pose inicial conocida (1.0, −1.5, −150°) solo para esa transformación.
@@ -571,7 +565,7 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | Alcance de 3 m para marcar ocupado | Las paredes vistas solo de lejos se duplicaban con el error de rumbo (11 % de celdas fantasma en `prueba4_alterna`, 0.1 % con el límite) | Diap. 3.4-7 (alcance máximo de Cartographer); D8 |
 | Rayos lejanos: margen de 0.3 m y sin rebajar ocupadas; rayos cercanos: margen de 0.1 m | Los rayos borraban paredes ya marcadas; el 73 % de los borrados cercanos eran la celda de la superficie | Thrun, tabla 9.2 (grosor α/2); D8 |
 | Vuelta completa por cierre de posición; fin al cerrar una vuelta interior y otra exterior | El giro acumulado no es monótono y el robot no volvía al pasillo (`b2`, `b3`); criterio de parada sin planificación | D5 (mejora 5), D8 |
-| Salida en PGM + YAML | Formato estándar, compatible con la A3, recomendado por el enunciado | Enunciado; ROS map_server |
+| Salida como array (`map.npz`) e imagen (`map.png`) | Lo recomienda el enunciado por compatibilidad con la A3 (D4) | Enunciado |
 
 ### 11.2 Huecos que hay que cubrir (sobre todo con pruebas en CoppeliaSim)
 1. **Parámetros elegidos a ojo** (por ahora, "valor típico"): l_occ = 0.85 y l_free = −0.4, y los umbrales 0.35/0.65. Los de las mejoras se añadirán según se implementen.

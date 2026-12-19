@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `a2_calibrate_lidar.py` measures the hit accuracy on a straight wall
 - `a2_mapping.py --speed-scale k`: the same controller in fast motion (speeds ×k, accelerations ×k², times ÷k), to check that the mapping stays reliable at higher speeds (the demo video runs at k = 3); the map stays reliable up to k = 4 in CoppeliaSim and fails at k = 6 (scan matching window exceeded). The default, 1, is the final map configuration
 
+### Removed
+
+- ROS map output (`map.pgm` + `map.yaml`): ROS is not used, and the assignment only recommends an array or a bitmap image, so each run saves `map.npz` (log-odds, resolution and origin; loaded with `a2.load_map()`) and `map.png`. The existing files were deleted from `maps/`
+
 ### Fixed
 
 - Exact Hokuyo beam angles, verified in CoppeliaSim: two blocks of 342 beams with the endpoints included (step 120°/341)
