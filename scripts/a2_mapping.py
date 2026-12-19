@@ -22,6 +22,7 @@ Licencia GPL-3.0-or-later (ver a2/__init__.py).
 
 import argparse
 import os
+import signal
 from datetime import datetime
 
 from core import Coppelia
@@ -80,6 +81,20 @@ def main(args=None):
     mapper = LidarMapper(grid, a.lidar_order)
     controller = Controller(seed=a.seed)
 
+    # Ctrl+C solo activa una bandera que el bucle mira entre pasos. Si
+    # interrumpiera una llamada ZMQ a medias, el socket quedaría inservible:
+    # no se podría parar el robot ni la simulación. Un segundo Ctrl+C aborta.
+    stop_requested = False
+
+    def on_ctrl_c(signum, frame):
+        nonlocal stop_requested
+        if stop_requested:
+            raise KeyboardInterrupt
+        stop_requested = True
+        print('*** Ctrl+C: terminando y guardando el mapa (otra vez para abortar)')
+
+    previous_handler = signal.signal(signal.SIGINT, on_ctrl_c)
+
     # Modo síncrono: en cada iteración se leen los sensores de un mismo
     # instante y la simulación no avanza hasta llamar a sim.step().
     sim.setStepping(True)
@@ -87,6 +102,9 @@ def main(args=None):
     end_reason = 'simulación detenida desde CoppeliaSim'
     try:
         while coppelia.is_running():
+            if stop_requested:
+                end_reason = 'interrumpido (Ctrl+C)'
+                break
             t = sim.getSimulationTime()
             pose = odometry.update(sim.getJointPosition(robot.left_motor),
                                    sim.getJointPosition(robot.right_motor))
@@ -103,11 +121,14 @@ def main(args=None):
                 break
             sim.step()
     except KeyboardInterrupt:
-        end_reason = 'interrumpido (Ctrl+C)'
+        end_reason = 'abortado (Ctrl+C dos veces)'
     finally:
-        robot.set_wheel_velocities(0.0, 0.0)
+        signal.signal(signal.SIGINT, previous_handler)
+        # Primero el mapa, que no depende de la conexión con el simulador:
+        # si el socket ha fallado, al menos se guarda.
         recorder.save(grid, odometry, controller, end_reason, vars(a))
         try:
+            robot.set_wheel_velocities(0.0, 0.0)
             coppelia.stop_simulation()
         finally:
             sim.setStepping(False)

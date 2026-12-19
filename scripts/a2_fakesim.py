@@ -39,6 +39,7 @@ RESULTS_DIR = os.path.join(PROJECT_ROOT, 'results')
 sys.path.insert(0, SCRIPTS_DIR)
 
 import a2_mapping                                           # noqa: E402
+from a2.lidar import beam_angles                            # noqa: E402
 from a2.odometry import wrap_angle                          # noqa: E402
 from a2.params import AXLE_OFFSET, WHEEL_BASE, WHEEL_RADIUS  # noqa: E402
 
@@ -53,7 +54,6 @@ SONAR_ANGLES = np.radians([90, 50, 30, 10, -10, -30, -50, -90,
                            -90, -130, -150, -170, 170, 150, 130, 90])
 SONAR_RANGE = 1.0                   # m; sin obstáculo devuelve este valor
 LIDAR_BEAMS = 684
-LIDAR_FOV = math.radians(240)
 LIDAR_RANGE = 5.0                   # m; sin obstáculo devuelve este valor
 LIDAR_NOISE = 0.005                 # m, desviación típica
 
@@ -230,9 +230,8 @@ class FakeP3DX:
         return [float(d) for d in np.minimum(distances, SONAR_RANGE)]
 
     def get_lidar(self):
-        '''Haces en orden 'ccw': de derecha (-120°) a izquierda (+120°).'''
-        angles = (-LIDAR_FOV / 2
-                  + (np.arange(LIDAR_BEAMS) + 0.5) * LIDAR_FOV / LIDAR_BEAMS)
+        '''Haces en orden 'ccw', con los mismos ángulos que la escena real.'''
+        angles = beam_angles(LIDAR_BEAMS, 'ccw')
         distances = self.world.raycast(angles, LIDAR_RANGE)
         distances += self.world.rng.normal(0.0, LIDAR_NOISE, distances.shape)
         return [float(d) for d in np.minimum(distances, LIDAR_RANGE)]

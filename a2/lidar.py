@@ -8,8 +8,9 @@ robot.get_lidar() devuelve 684 distancias: dos sensores de 342 haces,
 centrados en -60° y +60° (240° en total). Los haces que no chocan con nada
 valen ~LIDAR_MAX_RANGE y solo aportan espacio libre.
 
-Solo se usa el Hokuyo (decisión D0 de docs/PLAN_A2.md). El orden de los
-haces debe verificarse con scripts/a2_calibrate_lidar.py.
+Solo se usa el Hokuyo (decisión D0 de docs/PLAN_A2.md). El orden y el
+ángulo de los haces se verificaron con scripts/a2_calibrate_lidar.py
+(ver beam_angles).
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -30,13 +31,22 @@ def beam_angles(n, order='ccw'):
     '''Ángulo de cada haz en el marco del robot (rad; 0 = delante,
     positivo = izquierda).
 
+    Dos bloques de n/2 haces, uno por sensor de visión, cada uno con la mitad
+    del FOV y los extremos incluidos: sensor1 cubre [-120°, 0°] y sensor2
+    [0°, +120°], en pasos de 120°/341, y el haz de 0° aparece dos veces.
+    Verificado en CoppeliaSim con scripts/a2_calibrate_lidar.py el 19/12
+    (docs/PLAN_A2.md, 0.3 paso 2): error 0.000° con 'ccw'. El modelo de
+    haces equiespaciados en 240° tenía hasta 0.175° de error.
+
     order:
-      'ccw'             de derecha (-120°) a izquierda (+120°)
+      'ccw'             de derecha (-120°) a izquierda (+120°); el real
       'cw'              de izquierda a derecha
       'halves-swapped'  primero el sensor izquierdo y luego el derecho,
                         cada uno de derecha a izquierda
     '''
-    angles = -LIDAR_FOV / 2 + (np.arange(n) + 0.5) * LIDAR_FOV / n
+    half_fov = LIDAR_FOV / 2
+    block = np.linspace(-half_fov / 2, half_fov / 2, n // 2)
+    angles = np.concatenate([block - half_fov / 2, block + half_fov / 2])
     if order == 'ccw':
         return angles
     if order == 'cw':

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Package `a2` (practice A2, occupancy grid mapping): wheel encoder odometry and log-odds occupancy grid built with the Hokuyo lidar, driven by the A1 wall follower (see `docs/PLAN_A2.md`)
 - Scripts `a2_mapping.py`, `a2_calibrate_lidar.py`, `a2_fakesim.py` and `a2_report.py`
 - Optional dependency group `report` (matplotlib)
+- `a2_calibrate_lidar.py` checks the beam order and angles against the vision sensor packets, which is conclusive wherever the robot is
+
+### Fixed
+
+- Exact Hokuyo beam angles, verified in CoppeliaSim: two blocks of 342 beams with the endpoints included (step 120°/341)
+- Ctrl+C in `a2_mapping.py` no longer breaks the ZMQ socket in the middle of a call; the map is saved before stopping the robot
 
 ## [0.2.0] - 2026-09-21
 

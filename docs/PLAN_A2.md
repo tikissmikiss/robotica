@@ -34,6 +34,12 @@
 ### 0.3 Puesta en marcha en CoppeliaSim (en este orden)
 Todo se ejecuta desde la raíz del repo con CoppeliaSim abierto y **`scenes/pioneer-lidar-hokuyo.ttt`** cargada, con la simulación parada. Los scripts la arrancan y la paran ellos mismos.
 
+Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José; adaptarla en otro equipo):
+```bash
+~/muia/robots_autonomos/coppelia/CoppeliaSim_Edu_V4_10_0_rev0_Ubuntu24_04/coppeliaSim.sh \
+    "$PWD/scenes/pioneer-lidar-hokuyo.ttt"
+```
+
 1. **Conexión**: `python scripts/avoid.py` debe mover el robot. Parar la simulación desde CoppeliaSim para salir.
 2. **Calibrar el lidar**:
    - Colocar el robot con una pared cerca de un lado, arrastrándolo en la escena *antes* de ejecutar.
@@ -45,16 +51,24 @@ Todo se ejecuta desde la raíz del repo con CoppeliaSim abierto y **`scenes/pion
      - para cada hipótesis de orden (`ccw`, `cw`, `halves-swapped`), la distancia del lidar a +90°, −90° y 0°.
    - Elegir la hipótesis cuyos valores coincidan con los sónares (el sónar satura a 1.0 m).
    - Si ninguna coincide, o el FOV no es 120° por sensor, ajustar `LIDAR_FOV` en `a2/params.py` o `beam_angles()` en `a2/lidar.py`.
-   - **Anotar el resultado aquí:** `--lidar-order` = _pendiente_; FOV medido = _pendiente_.
-   - Si el orden correcto no es `ccw`, cambiar el valor por defecto de `--lidar-order` en `scripts/a2_mapping.py` para no tener que pasarlo siempre.
+   - **Resultado (19/12, CoppeliaSim 4.10):** `--lidar-order` = **`ccw`** (el valor por defecto); FOV medido = **120° por sensor** (240° en total), 684 datos.
+     - La comparación con los sónares no fue concluyente: no había pared a menos de 1 m a los lados y sónar (0.21 m) y lidar (0.31 m) están a distinta altura y en distinto punto del robot.
+     - Por eso el script hace además una comprobación concluyente: lee los paquetes de los dos sensores de visión (x, y, z y distancia de cada haz), los pasa al marco del lidar con la montura fija de cada sensor (`getObjectMatrix(sensor, lidar)`; no es la pose del robot) y compara la dirección de cada haz con `beam_angles()`. Las distancias de los paquetes coinciden con `lidarData`.
+     - Ángulos medidos: el haz 0 a −120°, los haces 341 y 342 a 0° y el último a +120°, con un paso de 0.3519° = 120°/341. Es decir, cada sensor tiene 342 haces **con los extremos incluidos** y el haz de 0° aparece dos veces.
+     - El modelo anterior, `−120° + (k+0.5)·240°/684`, tenía hasta 0.175° de error (1.5 cm a 5 m). Se corrigió `beam_angles()` en `a2/lidar.py` (y el simulador falso usa ahora los mismos ángulos): error 0.000° con `ccw`, 179.8° con `cw` y 120° con `halves-swapped`.
 3. **Primera ejecución**: `python scripts/a2_mapping.py --show --name prueba1`.
    - Se abre una ventana OpenCV con el mapa: trayectoria en azul y flecha roja para la pose.
    - Cada 30 s imprime el área conocida y la pose estimada.
    - Termina por `--max-time` (600 s por defecto), al parar la simulación en CoppeliaSim o con Ctrl+C. **En todos los casos guarda el mapa** en `maps/prueba1/`.
+   - Ctrl+C solo activa una bandera y el bucle termina al acabar el paso en curso; un segundo Ctrl+C aborta. Antes, el Ctrl+C podía cortar una llamada ZMQ a medias: el socket quedaba roto, no se paraba la simulación y, como se intentaba parar el robot antes de guardar, tampoco se guardaba el mapa (corregido el 19/12; ahora se guarda primero el mapa).
 4. **Revisar `maps/prueba1/map_traj.png`** y comparar con la vista cenital de la escena. El mapa aparece girado ≈ −150° porque su marco es la pose inicial del robot; es lo esperado.
    - **Paredes dobles o desplazadas al volver a una zona ya vista** → la odometría deriva: hay que implementar la fase 3 (D7, sección 0.5).
    - **Paredes nítidas** → la odometría basta. Documentarlo en la memoria y no implementar la fase 3.
    - **Mapa con forma de abanico o simétrico respecto a lo esperado** → el orden de los haces está mal: volver al paso 2.
+   - **Resultado (19/12, `maps/prueba1`, `--seed 1`, 600 s, odometría pura, controlador A1 + mejoras 1–4):**
+     - A t = 90 s el mapa está limpio (`snapshots/t0090.png`). A los 600 s aparecen **paredes dobles**: varias copias del contorno exterior giradas unos grados entre sí (`map_traj.png`). La deriva es sobre todo angular: el robot gira 74 rad en 600 s.
+     - → **Hace falta la fase 3** (D7, guía 0.5).
+     - Controlador: a los 5.6 s pasa a `SEGUIR_PARED_DER` y ya no sale. Sigue por la derecha el tramo central del tabique horizontal, que es una isla (tiene huecos en los dos extremos), y le da vueltas durante los 600 s. El área se estanca: 48 m² a 90 s y 57 m² a 600 s, con 53.9 m recorridos. Es la limitación anotada en D5 ("puede dar vueltas a una isla").
 5. **Ajustes** si el comportamiento no es bueno (tabla de 0.4).
 6. **Comparativas para la memoria** (sección 8). Comandos:
    ```bash
@@ -162,7 +176,7 @@ El enunciado permite añadir el código como apéndice y dice que se pueden pedi
 ### Lidar Hokuyo (`pioneer-lidar-hokuyo.ttt`, recomendado para mapear)
 - `robot.get_lidar()` → **684 distancias** (rangeData=true): 342 de `sensor1` (centrado en −60°) seguidas de 342 de `sensor2` (centrado en +60°). FOV ≈ 240° (120° por sensor), con espaciado angular uniforme.
 - Los haces sin impacto valen ≈ **5.0 m** (alcance máximo). Se tratan como libres hasta el alcance y **sin celda ocupada**.
-- **PENDIENTE de verificar en el simulador:** el sentido del orden de los haces y el FOV exacto. FOV con `sim.getObjectFloatParam(sensor, sim.visionfloatparam_perspective_angle)`. Orden: comparar el haz a +90° con el sónar 0 y el haz a −90° con el sónar 7. Si es antihorario, `θ_k = −120° + (k+0.5)·240°/684`.
+- **Verificado en el simulador (19/12, 0.3 paso 2):** orden antihorario (`ccw`), FOV de 120° por sensor y extremos incluidos: `θ_k = −120° + k·120°/341` para k = 0…341 (`sensor1`) y `θ_k = (k−342)·120°/341` para k = 342…683 (`sensor2`).
 - Plano de barrido a ≈ 0.31 m: no ve obstáculos más bajos (patas, sofá…). Comentarlo en la memoria.
 
 ### Lidar SICK (`pioneer-lidar-sick.ttt`): DESCARTADO (ver D0); se conserva como justificación
@@ -177,7 +191,7 @@ El enunciado permite añadir el código como apéndice y dice que se pueden pedi
   - En la prueba con el simulador falso, una habitación vista a través de una puerta quedó casi sin espacio libre.
   - Para usarlo habría que inferir haces libres en los huecos angulares, lo que es una hipótesis adicional. Se probó y funcionaba, pero se eliminó al descartar el SICK.
 - El campo de visión de 270° del SICK no compensa la pérdida del espacio libre.
-- Única tarea pendiente: verificar el orden de los haces con `scripts/a2_calibrate_lidar.py` y pasarlo con `--lidar-order`.
+- El orden de los haces (`ccw`) y sus ángulos exactos se verificaron el 19/12 con `scripts/a2_calibrate_lidar.py` (0.3, paso 2).
 
 ### D1. Simulación síncrona
 `coppelia.sim.setStepping(True)` antes de `start_simulation()` y `coppelia.sim.step()` en cada iteración, dentro de un `try/finally` que pare el robot, pare la simulación y haga `setStepping(False)`. Así encoders, lidar y mapa corresponden al mismo paso (dt = 50 ms por defecto). No hace falta modificar `core/`.
