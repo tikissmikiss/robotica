@@ -1,0 +1,32 @@
+[
+  {
+    "name": "c2_final_seed2",
+    "occupied_cells": 1675,
+    "precision_pct": 99.9,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.9,
+    "registration": [
+      0.997,
+      -1.52,
+      208.7
+    ],
+    "erased_events": null,
+    "erased_by_ray": null
+  },
+  {
+    "name": "video_x3",
+    "occupied_cells": 1819,
+    "precision_pct": 99.7,
+    "phantom_pct": 0.1,
+    "phantom_cells": 1,
+    "wall_coverage_pct": 98.0,
+    "registration": [
+      0.987,
+      -1.522,
+      208.1
+    ],
+    "erased_events": null,
+    "erased_by_ray": null
+  }
+]

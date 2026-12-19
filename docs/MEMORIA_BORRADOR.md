@@ -21,7 +21,7 @@ El sistema desarrollado combina tres elementos:
 
 La planificación de caminos sobre el mapa es el objeto de la práctica A3 y queda fuera del alcance de esta.
 
-Vídeo de una ejecución completa: <https://youtu.be/jkASDbWPeQ8> (sec. 7).
+Vídeo de una ejecución completa, con el robot al triple de velocidad: <https://youtu.be/jkASDbWPeQ8> (sec. 7).
 
 ## 2. Entorno y restricciones
 - CoppeliaSim 4.10 Edu, escena `scenes/pioneer-lidar-hokuyo.ttt` (10 × 5 m, figura 1), cliente Python mediante la ZMQ Remote API (paquete `core` del repositorio de la asignatura).
@@ -260,7 +260,7 @@ Pruebas, en el orden en que se hicieron:
 11. **Cierre de vuelta por posición (`b4_cierre_vuelta_seed2`).** Recorre toda la escena y cierra una vuelta exterior y otra a la isla central. → Criterio de parada.
 12. **Configuración final (`c2_final_seed2`).** Todo lo anterior, con el margen de 0.1 m. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas.** **Es el mapa definitivo** (`maps/final/`, figuras 1 y 9).
 
-**Vídeo** (<https://youtu.be/jkASDbWPeQ8>): una ejecución completa con la configuración final y la semilla 2, con CoppeliaSim y el mapa en construcción a la vez. Para acortar la grabación, el robot va al triple de velocidad y termina a los 225 s simulados; el recorrido y el mapa son prácticamente los del mapa final.
+**Vídeo** (<https://youtu.be/jkASDbWPeQ8>): una ejecución completa con la configuración final y la semilla 2, con CoppeliaSim y el mapa en construcción a la vez. En ella el robot va al triple de velocidad (velocidades ×3 y aceleraciones ×9, `--speed-scale 3`), para comprobar que el mapeado sigue siendo fiable con el robot más rápido. Hace prácticamente el mismo recorrido que el mapa final y termina a los 225 s simulados. Las ruedas patinan más y la odometría deriva más (el scan matching corrige 14.7 rad de rumbo en total, frente a 3.5 rad a la velocidad normal), pero el mapa sale igual de bueno: 99.7 % de precisión, 0.1 % de celdas fantasma y 98.0 % de las paredes cubiertas (`docs/evidencias/video_x3/`).
 
 ### 7.1 Evaluación contra la escena
 El área conocida no sirve para juzgar el mapa (ver abajo), así que cada mapa se compara con la vista cenital de la escena (`scripts/a2_evaluate.py`). Es una evaluación posterior, sobre los ficheros guardados: no se ejecuta durante la simulación y no usa la pose del robot. El mapa se registra sobre la vista cenital con una transformación rígida, maximizando el mismo *likelihood field* del scan matching. Se mide:
