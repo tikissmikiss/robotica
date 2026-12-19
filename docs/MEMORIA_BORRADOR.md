@@ -4,7 +4,7 @@
 > - Borrador en Markdown para pasarlo a Word o Google Docs con el mismo formato que la memoria de la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`) y exportarlo a PDF.
 > - Las partes que no dependen de las pruebas ya están redactadas. Lo marcado **[PENDIENTE: …]** se rellena con los resultados de CoppeliaSim (ver `docs/PLAN_A2.md`, sec. 0.3).
 > - Tablas y figuras: `python scripts/a2_report.py` genera en `maps/report/` las tablas (`tabla_resultados.md/.csv`), la curva `cobertura.png` y el mosaico `mapas.png`. Cada ejecución tiene además su `map_traj.png` y su carpeta `snapshots/`.
-> - **No usar resultados del simulador falso** (`results/`).
+> - **No mencionar el simulador falso** (`scripts/a2_fakesim.py`, `results/`) ni usar sus resultados: todas las evidencias de la memoria son de CoppeliaSim (`maps/`, `docs/evidencias/`).
 > - Verificar los datos bibliográficos de la sección 9 antes de entregar.
 
 ---
@@ -71,9 +71,13 @@ La pose alineada es la medida z de un **filtro de Kalman extendido** (diap. 3.3-
 
 El barrido se integra con la pose corregida.
 
-Primero se probó a aceptar la corrección solo si mejoraba la puntuación de la odometría en más de un 5 %. En el simulador de depuración, con un deslizamiento artificial del 2 % en una rueda, solo se aceptaron 49 de 671 barridos: el error de cada barrido (≈ 0.17°) era demasiado pequeño para superar el umbral, se acumulaba y el mapa se deformaba, y el *matcher* acababa alineando con un mapa ya deformado (error final de 3.3 m y 54°). Corrigiendo en cada barrido, como Cartographer, el error final fue de 0.24 m y 3.6°, con el mapa limpio.
+**Relación con SLAM.** Con esta corrección, el sistema estima a la vez la pose y el mapa, que es la definición de SLAM (diap. 3.2-1): la pose se corrige con el mapa y el mapa se construye con la pose corregida. Pertenece a la familia de los métodos de filtrado (diap. 3.2-15) y equivale al SLAM local de Cartographer, el *scan matching* contra el mapa de la diap. 3.4-7. No es un SLAM completo:
+- el filtro solo estima la pose; el mapa no forma parte de su estado (a diferencia del EKF-SLAM), y al alinear se trata como conocido, sin incertidumbre;
+- no hay cierre de bucles ni optimización del grafo de poses (diap. 3.2-25/37, 3.4-8/11), así que un error que se acumulara lentamente no se corregiría al volver a una zona ya vista.
 
-**Resultado en CoppeliaSim** (`prueba2_corr`, misma semilla y trayectoria que `prueba1`): paredes simples y nítidas, y las vueltas sucesivas a la misma pared se superponen (figura [N], `docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`). Se corrigieron 1533 de 1536 barridos, con correcciones de como mucho 4.6 cm y 0.7° por barrido. Sumadas dan 15.9 m y 195°, una idea de lo que habría derivado la odometría pura. Sin cierre de bucles, el mapa es coherente localmente, pero su marco podría derivar lentamente respecto al mundo.
+Se probó también a aceptar la corrección solo si mejoraba la puntuación de la odometría en más de un 5 % (`a5_gain5`). Solo se corrigieron 12 de 2292 barridos, y el mapa salió con paredes dobles, casi como sin corrección (figura [N], `docs/evidencias/fase3_umbral_5/mapas.png`). El error de cada barrido es demasiado pequeño para superar el umbral: se acumula sin corregir, el mapa se integra deformado y el alineamiento acaba encajando con un mapa ya deformado. Por eso se corrige en cada barrido, como hace Cartographer.
+
+**Resultado en CoppeliaSim** (`prueba2_corr`, misma semilla y trayectoria que `prueba1`): paredes simples y nítidas, y las vueltas sucesivas a la misma pared se superponen (figura 5). Se corrigieron 1533 de 1536 barridos, con correcciones de como mucho 4.6 cm y 0.7° por barrido. Sumadas dan 15.9 m y 195°, una idea de lo que habría derivado la odometría pura. Sin cierre de bucles, el mapa es coherente localmente, pero su marco podría derivar lentamente respecto al mundo.
 
 ## 4. Mapa de ocupación
 ### 4.1 Representación
@@ -126,8 +130,6 @@ Era otra mejora pendiente de la A1. Su controlador salta de golpe de avanzar (1.
 
 La orden de cualquier estado se convierte a velocidad lineal v y angular ω, y se limita cuánto pueden cambiar por segundo: 0.3 m/s² y 1.5 rad/s². Se limitan v y ω, y no cada rueda por separado, para que un giro se suavice sin cambiar de sentido. El cambio de seguir la pared a girar ante un obstáculo pasa a durar unos 0.4 s; en ese tiempo el robot avanza unos 2 cm más, con margen frente a los 0.25 m a los que gira la A1.
 
-[PENDIENTE: comparar en CoppeliaSim la deriva y el mapa con y sin suavizado, si da tiempo.]
-
 ### 5.5 Máquina de estados completa
 
 | Estado | Comportamiento | Transiciones |
@@ -148,8 +150,6 @@ Al llegar a ±360° el controlador pasa a un estado CAMBIAR_DE_PARED: gira en el
 En CoppeliaSim (`prueba4_alterna`, 900 s) deja la isla a los 119 s, recorre el contorno exterior pasando por todas las habitaciones y cambia de pared 4 veces (figura [N]). Si la A1 pierde la pared, describe círculos hacia el lado de la pared; eso también suma 360° y el robot vuelve a AVANZAR, que es lo que conviene.
 
 El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° y cada esquina ∓90°, así que los ±360° pueden alcanzarse antes de completar la vuelta. No es un problema, porque el objetivo es no repetir la misma pared indefinidamente.
-
-[PENDIENTE, si se quiere contar el proceso: alternativas probadas y descartadas para salir de la pared (ver D5 en `docs/PLAN_A2.md`).]
 
 ## 6. Decisiones de diseño
 [Resumir aquí la tabla de la sección 11.1 de `docs/PLAN_A2.md`: decisión, justificación y diapositiva o referencia. También las alternativas descartadas de la sección 10: EKF-SLAM sin landmarks, FastSLAM, Graph SLAM o Cartographer por coste, y el SICK.]
@@ -192,6 +192,7 @@ Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-h
 | a5_nocorr | 1–5 | no | 1 | 0.05 | 0.85 / −0.4 | 900 | 55.98 | 155 | 74.3 | 1/2 | — |
 | a5_res010 | 1–5 | sí | 1 | 0.10 | 0.85 / −0.4 | 900 | 54.03 | 90 | 73.7 | 1/3 | 2257/2287 |
 | a5_locc12 | 1–5 | sí | 1 | 0.05 | 1.2 / −0.6 | 900 | 53.21 | 90 | 73.9 | 1/3 | 2286/2289 |
+| a5_gain5 | 1–5 | sí, con umbral del 5 % | 1 | 0.05 | 0.85 / −0.4 | 900 | 54.62 | 95 | 74.3 | 1/2 | 12/2292 |
 | a5_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 900 | 51.28 | 235 | 73.0 | 0/2 | 2198/2200 |
 
 (*) Versión de la mejora 5 sin el giro hasta tener el frente libre.
@@ -203,7 +204,8 @@ Pruebas, en el orden en que se hicieron:
 4. **Sin corrección con el controlador final (`a5_nocorr`).** Vuelven las paredes dobles. → La corrección es necesaria también con la mejora 5.
 5. **Celdas de 0.10 m (`a5_res010`).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
 6. **l_occ / l_free = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
-7. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
+7. **Corrección solo si mejora un 5 % (`a5_gain5`).** Solo 12 barridos corregidos y paredes dobles. → Se corrige en cada barrido (sec. 3.1).
+8. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
 
 **Sobre el área conocida:** en todas las ejecuciones con corrección satura en ≈ 52 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo las ejecuciones sin corrección siguen creciendo después (figura 3): esa área de más es mapa duplicado fuera de la escena. En esta escena la cobertura mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital.
 
@@ -212,8 +214,11 @@ Figuras:
 - **Figura 2:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 90, 360 y 900 s).
 - **Figura 3:** curva de cobertura (`maps/report/cobertura.png`).
 - **Figura 4:** mosaico de mapas (`maps/report/mapas.png`).
-- **Figura 5:** `prueba1` frente a `prueba2_corr` (`docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`).
-- **Figura 6:** mejoras 1–4 frente a la mejora 5 (`docs/evidencias/mejora5_coppelia_prueba2_vs_prueba3.png`).
+- **Figura 5:** `prueba1` frente a `prueba2_corr` (`docs/evidencias/fase3_correccion/mapas.png`).
+- **Figura 6:** corregir siempre, con umbral del 5 % y sin corrección (`docs/evidencias/fase3_umbral_5/mapas.png`).
+- **Figura 7:** mejoras 1–4 frente a la mejora 5 y otra semilla (`docs/evidencias/mejora5_cambiar_de_pared/mapas.png`).
+- **Figura 8:** celdas de 0.05 y 0.10 m y l_occ/l_free agresivos (`docs/evidencias/parametros_mapa/mapas.png`).
+- La vista cenital se regenera con `python scripts/a2_scene_topview.py`.
 
 ## 8. Comentario crítico, conclusiones y mejoras
 - **Deriva de la odometría.** Es sobre todo angular: el seguimiento de paredes gira mucho (74 rad en 600 s) y un error pequeño por giro se acumula. Sin corrección, el mapa se estropea en pocos minutos. El scan matching contra el propio mapa + EKF la elimina en la práctica, con unos 27 ms por barrido. No hay cierre de bucles: el mapa es coherente, pero si el error se acumulara lentamente no habría forma de detectarlo. Tampoco hay forma de recuperarse si el robot se "pierde" (corrección mayor de ±10 cm / ±3° entre barridos); en las pruebas no ocurrió.
@@ -259,4 +264,4 @@ Se ha usado como referencia, sin copiarlo literalmente:
 - `a2/controller.py`;
 - `a2/params.py`, `a2/odometry.py`, `a2/scan_matching.py`, `a2/lidar.py`, `a2/occupancy_grid.py`, `a2/map_io.py`.
 
-Opcionales, porque son auxiliares: `a2/run_recorder.py`, `scripts/a2_calibrate_lidar.py` y `scripts/a2_report.py`. El simulador falso (`scripts/a2_fakesim.py`) no forma parte de la práctica.]
+Opcionales, porque son auxiliares: `a2/run_recorder.py`, `scripts/a2_calibrate_lidar.py`, `scripts/a2_report.py` y `scripts/a2_scene_topview.py`. No incluir `scripts/a2_fakesim.py`.]

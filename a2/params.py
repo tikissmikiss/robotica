@@ -48,6 +48,10 @@ MATCH_FINE_XY_STEP = 0.005          # m   } pasos del nivel fino
 MATCH_FINE_TH_STEP = math.radians(0.1)  # }
 MATCH_SIGMA = 0.05           # m, anchura del likelihood field
 MATCH_MIN_SCORE = 0.3        # media de S mínima para fiarse del encaje (0-1)
+MATCH_MIN_GAIN = 0.0         # corregir solo si la puntuación mejora la de la
+                             # odometría en más de esta fracción. 0 = corregir
+                             # en cada barrido (lo elegido); la guía 0.5
+                             # proponía 0.05-0.10 (ver maps/a5_gain5)
 MATCH_MIN_OCCUPIED = 200     # celdas ocupadas mínimas en el mapa para alinear
 MATCH_MIN_HITS = 50          # impactos mínimos en el barrido
 MATCH_MAX_POINTS = 240       # impactos usados como mucho (submuestreo)

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Controller improvement 5: the robot changes wall after every full loop (±360° accumulated turn), alternating interior walls and the outer boundary
 - `a2_fakesim.py --slip` to simulate wheel slip; the fake sonars are now cones
 - `a2_report.py`: result table with improvements, drift correction, seed, wall changes and corrected scans
+- `a2_mapping.py --match-min-gain` (scan matching acceptance threshold, 0 = always correct) and `a2_scene_topview.py` (top view of the scene)
 
 ### Fixed
 

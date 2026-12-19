@@ -32,7 +32,8 @@ import cv2
 import numpy as np
 
 from .params import (MATCH_FINE_TH_STEP, MATCH_FINE_XY_STEP, MATCH_MAX_POINTS,
-                     MATCH_MIN_HITS, MATCH_MIN_OCCUPIED, MATCH_MIN_SCORE,
+                     MATCH_MIN_GAIN, MATCH_MIN_HITS, MATCH_MIN_OCCUPIED,
+                     MATCH_MIN_SCORE,
                      MATCH_SIGMA, MATCH_TH_SPAN, MATCH_TH_STEP, MATCH_XY_SPAN,
                      MATCH_XY_STEP)
 
@@ -66,15 +67,17 @@ class MapMatcher:
       mayoría de los impactos no caen cerca de ninguna pared conocida (zona
       nueva u obstáculo movido), así que el encaje no significa nada.
 
-    Se corrige en cada barrido aunque la mejora sea pequeña: si solo se
-    corrigiera al mejorar mucho la puntuación (la guía 0.5 proponía un
-    5-10 %), el error pequeño de cada barrido se acumularía sin corregir y
-    el mapa se iría deformando (ver D7 en docs/PLAN_A2.md).
+    Con min_gain = 0 (por defecto) se corrige en cada barrido aunque la
+    mejora sea pequeña. Si solo se corrige cuando la puntuación mejora la
+    de la odometría en más de min_gain (la guía 0.5 proponía un 5-10 %), el
+    error pequeño de cada barrido se acumula sin corregir y el mapa se va
+    deformando (maps/a5_gain5; docs/PLAN_A2.md, 0.5).
     '''
 
-    def __init__(self):
+    def __init__(self, min_gain=MATCH_MIN_GAIN):
+        self.min_gain = min_gain
         # Estadísticas para map.json (memoria).
-        self.stats = {'calls': 0, 'corrected': 0, 'low_score': 0,
+        self.stats = {'calls': 0, 'corrected': 0, 'low_score': 0, 'no_gain': 0,
                       'not_enough_data': 0, 'sum_dxy_m': 0.0,
                       'sum_dth_rad': 0.0, 'max_dxy_m': 0.0, 'max_dth_rad': 0.0}
 
@@ -100,6 +103,12 @@ class MapMatcher:
         if score < MATCH_MIN_SCORE:
             self.stats['low_score'] += 1
             return None
+        if self.min_gain > 0:
+            odometry_score = self._scores(grid, field, points,
+                                          odometry_pose[None, :])[0]
+            if score <= odometry_score * (1.0 + self.min_gain):
+                self.stats['no_gain'] += 1
+                return None
 
         self._count_correction(best - odometry_pose)
         return tuple(float(v) for v in best)

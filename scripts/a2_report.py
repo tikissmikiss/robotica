@@ -10,8 +10,11 @@ guardadas por scripts/a2_mapping.py (una carpeta con map.json por ejecución):
 
 Uso (desde la raíz del repo):
     python scripts/a2_report.py                 # lee maps/, escribe maps/report/
-    python scripts/a2_report.py --runs maps/explore_005 maps/wall_400
+    python scripts/a2_report.py --runs maps/prueba1 maps/prueba2_corr \
+        --out docs/evidencias/fase3_correccion   # comparar solo algunas
     python scripts/a2_report.py --dir results   # pruebas del simulador falso
+
+Sin --runs se omite maps/final, que es una copia de otra ejecución.
 
 Requiere matplotlib: pip install -e ".[report]"
 
@@ -179,6 +182,9 @@ def main():
     folders = args.runs or sorted(path for path in glob.glob(
         os.path.join(args.dir, '*')) if os.path.isdir(path))
     runs = load_runs(folders)
+    if not args.runs:
+        # maps/final es una copia de otra ejecución: no repetirla.
+        runs = [run for run in runs if 'copied_from' not in run]
     if not runs:
         raise SystemExit(f'no hay ejecuciones con map.json en {args.dir}')
 

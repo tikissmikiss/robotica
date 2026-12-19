@@ -51,6 +51,9 @@ def parse_args(args=None):
                    default=True,
                    help='corregir la deriva de la odometría con scan matching '
                         '+ EKF (fase 3); --no-correct: odometría pura')
+    p.add_argument('--match-min-gain', type=float, default=params.MATCH_MIN_GAIN,
+                   help='corregir solo si el scan matching mejora la puntuación '
+                        'de la odometría en más de esta fracción (0 = siempre)')
     p.add_argument('--max-time', type=float, default=600.0,
                    help='tiempo máximo de simulación (s)')
     p.add_argument('--snapshot', type=float, default=30.0,
@@ -83,7 +86,7 @@ def main(args=None):
 
     odometry = Odometry()
     grid = OccupancyGrid(a.size, a.res, a.l_occ, a.l_free)
-    matcher = MapMatcher() if a.correct else None
+    matcher = MapMatcher(a.match_min_gain) if a.correct else None
     mapper = LidarMapper(grid, a.lidar_order, matcher)
     controller = Controller(seed=a.seed)
 
