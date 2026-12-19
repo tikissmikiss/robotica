@@ -1,0 +1,120 @@
+[
+  {
+    "name": "c1_repeticion",
+    "occupied_cells": 1480,
+    "precision_pct": 100.0,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.6,
+    "registration": [
+      1.004,
+      -1.494,
+      209.5
+    ],
+    "erased_events": 2051,
+    "erased_by_ray": {
+      "impacto cercano": {
+        "events": 1346,
+        "within_10cm_pct": 72.7,
+        "gap_p50_m": 0.05
+      },
+      "sin impacto": {
+        "events": 401,
+        "within_10cm_pct": 13.7,
+        "gap_p50_m": 0.447
+      },
+      "impacto lejano": {
+        "events": 304,
+        "within_10cm_pct": 0.0,
+        "gap_p50_m": 0.583
+      }
+    },
+    "phantom_hits": 0
+  },
+  {
+    "name": "c1_protegido",
+    "occupied_cells": 1501,
+    "precision_pct": 100.0,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.7,
+    "registration": [
+      1.009,
+      -1.488,
+      209.55
+    ],
+    "erased_events": 1738,
+    "erased_by_ray": {
+      "impacto cercano": {
+        "events": 1324,
+        "within_10cm_pct": 70.9,
+        "gap_p50_m": 0.071
+      },
+      "sin impacto": {
+        "events": 414,
+        "within_10cm_pct": 14.0,
+        "gap_p50_m": 0.447
+      }
+    },
+    "phantom_hits": 0
+  },
+  {
+    "name": "c1_protegido_m01",
+    "occupied_cells": 1676,
+    "precision_pct": 99.9,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.9,
+    "registration": [
+      0.999,
+      -1.521,
+      208.75
+    ],
+    "erased_events": 1220,
+    "erased_by_ray": {
+      "impacto cercano": {
+        "events": 709,
+        "within_10cm_pct": 0.0,
+        "gap_p50_m": 0.18
+      },
+      "sin impacto": {
+        "events": 511,
+        "within_10cm_pct": 14.9,
+        "gap_p50_m": 0.492
+      }
+    },
+    "phantom_hits": 0
+  },
+  {
+    "name": "b1_margen03",
+    "occupied_cells": 1393,
+    "precision_pct": 99.5,
+    "phantom_pct": 0.1,
+    "phantom_cells": 2,
+    "wall_coverage_pct": 90.4,
+    "registration": [
+      1.046,
+      -1.464,
+      210.2
+    ],
+    "erased_events": 2833,
+    "erased_by_ray": null,
+    "phantom_hits": 333
+  },
+  {
+    "name": "b1_protegido_m01",
+    "occupied_cells": 1558,
+    "precision_pct": 99.7,
+    "phantom_pct": 0.2,
+    "phantom_cells": 3,
+    "wall_coverage_pct": 90.5,
+    "registration": [
+      1.035,
+      -1.457,
+      210.5
+    ],
+    "erased_events": 1711,
+    "erased_by_ray": null,
+    "phantom_hits": 491
+  }
+]

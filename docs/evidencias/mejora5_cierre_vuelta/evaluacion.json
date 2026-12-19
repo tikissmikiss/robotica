@@ -1,0 +1,28 @@
+[
+  {
+    "name": "b4_cierre_vuelta_seed2",
+    "occupied_cells": 1204,
+    "precision_pct": 99.2,
+    "phantom_pct": 0.4,
+    "phantom_cells": 5,
+    "wall_coverage_pct": 86.2,
+    "registration": [
+      0.997,
+      -1.484,
+      209.35
+    ]
+  },
+  {
+    "name": "b3_vuelta396_seed2",
+    "occupied_cells": 1190,
+    "precision_pct": 92.0,
+    "phantom_pct": 2.9,
+    "phantom_cells": 35,
+    "wall_coverage_pct": 80.0,
+    "registration": [
+      0.909,
+      -1.518,
+      208.9
+    ]
+  }
+]

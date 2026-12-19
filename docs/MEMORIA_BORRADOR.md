@@ -97,6 +97,13 @@ Las celdas atravesadas se calculan con un **DDA entero** que recorre una celda p
 
 La probabilidad se recupera como p = 1 − 1/(1 + eˡ). Una celda se considera libre si p < 0.35 y ocupada si p > 0.65.
 
+**Ajustes del modelo del sensor.** Se añadieron al evaluar los mapas contra la escena real (sec. 7.1), y cada uno corrige un defecto medido:
+- **Solo los impactos a menos de 3 m marcan ocupado** (`OCC_MAX_RANGE`), como el alcance máximo que usa Cartographer para insertar impactos (diap. 3.4-7). Un error de rumbo desplaza el impacto en proporción a la distancia: 2° a 5 m son 17 cm. Las paredes vistas de lejos con un rumbo algo equivocado quedaban escritas para siempre y, al pasar cerca, se dibujaban otra vez en su sitio (paredes dobles). El lidar no era la causa: sobre un muro recto, sus impactos se desvían menos de 2 cm incluso a 5 m.
+- **Los rayos de esos impactos lejanos solo liberan** hasta 0.3 m antes del impacto, y nunca rebajan una celda que ya está ocupada. Sin esto, borraban las paredes que se habían marcado de cerca: faltaba el +l_occ del impacto que compensaba la resta del rayo. Los rayos casi rasantes atraviesan la pared mucho antes del impacto, así que el margen solo no bastaba. Una medida lejana, menos fiable, no debe borrar lo que escribió una cercana.
+- **El rayo de un impacto cercano libera hasta 0.1 m antes del impacto.** Es el grosor de obstáculo α/2 del modelo inverso del sensor (Thrun et al., tabla 9.2), que antes era de una celda. Con un error de pose de una celda, el rayo cruzaba a veces la celda de la superficie y la borraba.
+
+El scan matching sí usa todos los impactos, también los lejanos, porque son los que mejor fijan el giro.
+
 ### 4.3 Formato de salida
 Para cada ejecución se guarda:
 - `map.npz`: log-odds, celdas observadas, resolución, origen, trayectoria y umbrales libre/ocupado;
@@ -135,21 +142,21 @@ La orden de cualquier estado se convierte a velocidad lineal v y angular ω, y s
 | Estado | Comportamiento | Transiciones |
 |---|---|---|
 | AVANZAR (inicial) | Avanza a 0.15 m/s con giros al azar de ±0.3 rad/s cada 2–5 s | → SEGUIR_PARED si hay un obstáculo delante a menos de 0.5 m o a un lado a menos de 0.25 m (los lados no cuentan durante 4 s tras cambiar de pared); el lado se fija entonces |
-| SEGUIR_PARED | Controlador de la A1 por el lado más cercano: el original por la izquierda o reflejado por la derecha | → CAMBIAR_DE_PARED cuando el giro acumulado llega a ±360° |
+| SEGUIR_PARED | Controlador de la A1 por el lado más cercano: el original por la izquierda o reflejado por la derecha | → CAMBIAR_DE_PARED al cerrar una vuelta: se ha alejado más de 1 m del punto donde empezó a seguir la pared, ha vuelto a menos de 0.5 m y lleva un giro acumulado de al menos 270° (o, como último recurso, 720°) |
 | CAMBIAR_DE_PARED | Gira en el sitio a 0.6 rad/s hacia el lado contrario de la pared | → AVANZAR tras girar 90° con el frente libre (o 270°) |
 
-Las órdenes de todos los estados pasan por el suavizado de la mejora 4. No hay estado final: cada ejecución dura un tiempo fijo (`--max-time`), y se guarda el mapa al terminar.
+Las órdenes de todos los estados pasan por el suavizado de la mejora 4. **Fin de la exploración:** la ejecución termina cuando el robot ha cerrado una vuelta a una pared interior y otra al contorno exterior, en cualquier orden; para entonces ha recorrido paredes de los dos tipos. Las vueltas del último recurso (720°) no cuentan, porque suelen ser giros en círculo sin pared. `--max-time` queda como tope, y el mapa se guarda al terminar.
 
 ### 5.6 Mejora 5: cambiar de pared en cada vuelta completa
 Con las mejoras 1–4, el robot sigue hasta el final la primera pared que encuentra. En CoppeliaSim (`prueba1`, `prueba2_corr`) esa pared era el tramo central del tabique horizontal, que no toca ninguna otra pared (una isla), y el robot le dio vueltas durante los 600 s.
 
 La solución usa una propiedad topológica del seguimiento de paredes. Siguiendo una pared por la derecha, al rodear un obstáculo aislado el robot gira siempre hacia la pared, −360° por vuelta. Al recorrer el contorno de la habitación gira hacia el otro lado, +360° por vuelta. Por la izquierda es al revés. Por tanto, el **giro acumulado** desde que empezó a seguir la pared, medido con el rumbo de la odometría, indica cuándo ha dado una vuelta completa y si ha sido a una pared interior o al contorno exterior. No necesita el mapa ni ninguna planificación.
 
-Al llegar a ±360° el controlador pasa a un estado CAMBIAR_DE_PARED: gira en el sitio hacia el lado contrario de la pared al menos 90°, y sigue girando mientras tenga un obstáculo delante, hasta 270°. Después vuelve a AVANZAR, sin reaccionar a obstáculos laterales durante 4 s para no engancharse otra vez a la misma pared. Así el robot alterna paredes interiores y el contorno exterior, en bucle.
+Al completar una vuelta el controlador pasa a un estado CAMBIAR_DE_PARED: gira en el sitio hacia el lado contrario de la pared al menos 90°, y sigue girando mientras tenga un obstáculo delante, hasta 270°. Después vuelve a AVANZAR, sin reaccionar a obstáculos laterales durante 4 s para no engancharse otra vez a la misma pared. Así el robot alterna paredes interiores y el contorno exterior, en bucle.
 
-En CoppeliaSim (`prueba4_alterna`, 900 s) deja la isla a los 119 s, recorre el contorno exterior pasando por todas las habitaciones y cambia de pared 4 veces (figura [N]). Si la A1 pierde la pared, describe círculos hacia el lado de la pared; eso también suma 360° y el robot vuelve a AVANZAR, que es lo que conviene.
+En CoppeliaSim (`prueba4_alterna`, 900 s), con la primera versión, que cambiaba al acumular ±360°, el robot deja la isla a los 119 s, recorre el contorno exterior pasando por todas las habitaciones y cambia de pared 4 veces (figura [N]).
 
-El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° y cada esquina ∓90°, así que los ±360° pueden alcanzarse antes de completar la vuelta. No es un problema, porque el objetivo es no repetir la misma pared indefinidamente.
+**Cuándo se ha completado la vuelta.** El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° de golpe y cada esquina ∓90°. Por eso los ±360° pueden alcanzarse antes de cerrar la vuelta. Con otra semilla (`b2_alcance3_seed2`), el robot cambiaba de pared dos veces justo antes de doblar la punta del tabique que lleva al pasillo, y nunca volvía a recorrerlo. Un margen del 10 % (396°, `b3_vuelta396_seed2`) no cambió nada: el umbral se cruzaba en el mismo punto, 4 s después. La solución es comprobar que la vuelta se ha cerrado **por posición**. Al empezar a seguir la pared se guarda el punto de inicio (odometría corregida). La vuelta está completa cuando el robot se ha alejado más de 1 m de él y ha vuelto a menos de 0.5 m, con un giro acumulado de al menos 270°. Este mínimo descarta pasar junto al inicio por el otro lado de un tabique fino, con ≈ 180°. El signo del giro sigue diciendo si era una isla o el contorno. Si la vuelta no se cierra nunca, por ejemplo cuando la A1 pierde la pared y describe círculos, se cambia como último recurso al acumular 720°. Con este criterio (`b4_cierre_vuelta_seed2`), el primer cambio pasa de 359 s a 485 s, después de recorrer todo el contorno, pasillo incluido (figura [N]: `docs/evidencias/mejora5_cierre_vuelta/`).
 
 ## 6. Decisiones de diseño
 [Resumir aquí la tabla de la sección 11.1 de `docs/PLAN_A2.md`: decisión, justificación y diapositiva o referencia. También las alternativas descartadas de la sección 10: EKF-SLAM sin landmarks, FastSLAM, Graph SLAM o Cartographer por coste, y el SICK.]
@@ -163,12 +170,17 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 | l_occ / l_free / recorte | 0.85 / −0.4 / ±5 | `L_OCC` (`--l-occ`), `L_FREE` (`--l-free`), `L_MIN`/`L_MAX` |
 | Umbrales libre / ocupado | p < 0.35 / p > 0.65 | `FREE_PROB` / `OCC_PROB` |
 | Integración de un barrido | tras 5 cm o 3° | `SCAN_MIN_MOVE` / `SCAN_MIN_TURN` |
+| Alcance de los impactos que marcan ocupado | 3 m | `OCC_MAX_RANGE` (`--occ-max-range`) |
+| Rayo libre: margen antes de un impacto cercano / lejano | 0.1 m / 0.3 m | `HIT_FREE_MARGIN` (`--hit-margin`) / `FAR_HIT_FREE_MARGIN` (`--far-margin`) |
+| Los rayos lejanos no rebajan celdas ocupadas | sí | `FAR_HIT_KEEP_OCCUPIED` (`--far-keep-occupied`) |
 | Distancia a la pared (A1) | 0.25 m | `a1_wall_follow()` en `a2/controller.py` |
 | Velocidad en AVANZAR | 0.15 m/s | `FORWARD_SPEED` |
 | Vagar: giro máximo / cada cuánto | ±0.3 rad/s / 2–5 s | `WANDER_TURN_MAX` / `WANDER_PERIOD` |
 | Pared encontrada (delante / lateral) | < 0.5 m / < 0.25 m | `WALL_FOUND_FRONT` / `WALL_FOUND_SIDE` |
 | Aceleración máxima lineal / angular | 0.3 m/s² / 1.5 rad/s² | `MAX_LINEAR_ACCEL` / `MAX_ANGULAR_ACCEL` |
-| Cambio de pared: vuelta completa / giro de salida / giro máximo | ±360° / 90° / 270° | `WALL_LOOP_TURN` / `WALL_EXIT_TURN` / `WALL_EXIT_MAX_TURN` |
+| Vuelta completa: alejarse / volver / giro mínimo / último recurso | 1 m / 0.5 m / 270° / 720° | `WALL_LOOP_LEAVE` / `WALL_LOOP_CLOSE` / `WALL_LOOP_MIN_TURN` / `WALL_LOOP_MAX_TURN` (`--loop-closure`) |
+| Fin al cerrar una vuelta interior y otra exterior | activado | `--stop-after-loops` |
+| Cambio de pared: giro de salida / giro máximo | 90° / 270° | `WALL_EXIT_TURN` / `WALL_EXIT_MAX_TURN` |
 | Cambio de pared: velocidad de giro / tiempo sin mirar los lados | 0.6 rad/s / 4 s | `WALL_EXIT_SPEED` / `WALL_EXIT_CLEAR` |
 | Scan matching: rejilla gruesa | ±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5° | `MATCH_XY_SPAN`/`_STEP`, `MATCH_TH_SPAN`/`_STEP` |
 | Scan matching: rejilla fina | pasos de 0.5 cm y 0.1° | `MATCH_FINE_XY_STEP` / `MATCH_FINE_TH_STEP` |
@@ -183,35 +195,90 @@ Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-h
 
 **Tabla de resultados** (`maps/report/tabla_resultados.md`):
 
-| Ejecución | Mejoras | Corrección | Semilla | Celda (m) | l_occ / l_free | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| prueba1 | 1–4 | no | 1 | 0.05 | 0.85 / −0.4 | 600 | 57.05 | 165 | 53.9 | — | — |
-| prueba2_corr | 1–4 | sí | 1 | 0.05 | 0.85 / −0.4 | 600 | 52.01 | 80 | 53.9 | — | 1533/1536 |
-| prueba3_alterna | 1–5 (*) | sí | 1 | 0.05 | 0.85 / −0.4 | 900 | 52.30 | 85 | 74.6 | 1/1 | 2207/2210 |
-| prueba4_alterna (final) | 1–5 | sí | 1 | 0.05 | 0.85 / −0.4 | 900 | 52.64 | 85 | 73.8 | 1/3 | 2286/2289 |
-| a5_nocorr | 1–5 | no | 1 | 0.05 | 0.85 / −0.4 | 900 | 55.98 | 155 | 74.3 | 1/2 | — |
-| a5_res010 | 1–5 | sí | 1 | 0.10 | 0.85 / −0.4 | 900 | 54.03 | 90 | 73.7 | 1/3 | 2257/2287 |
-| a5_locc12 | 1–5 | sí | 1 | 0.05 | 1.2 / −0.6 | 900 | 53.21 | 90 | 73.9 | 1/3 | 2286/2289 |
-| a5_gain5 | 1–5 | sí, con umbral del 5 % | 1 | 0.05 | 0.85 / −0.4 | 900 | 54.62 | 95 | 74.3 | 1/2 | 12/2292 |
-| a5_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 900 | 51.28 | 235 | 73.0 | 0/2 | 2198/2200 |
+| Ejecución | Mejoras | Corrección | Semilla | Celda (m) | l_occ / l_free | Alcance ocupado | Vuelta completa | Fin | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| prueba1 | 1–4 | no | 1 | 0.05 | 0.85 / −0.4 | ∞ | — | tiempo | 600 | 57.05 | 165 | 53.9 | — | — |
+| prueba2_corr | 1–4 | sí | 1 | 0.05 | 0.85 / −0.4 | ∞ | — | tiempo | 600 | 52.01 | 80 | 53.9 | — | 1533/1536 |
+| prueba3_alterna | 1–5 (*) | sí | 1 | 0.05 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 52.30 | 85 | 74.6 | 1/1 | 2207/2210 |
+| prueba4_alterna | 1–5 | sí | 1 | 0.05 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 52.64 | 85 | 73.8 | 1/3 | 2286/2289 |
+| a5_nocorr | 1–5 | no | 1 | 0.05 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 55.98 | 155 | 74.3 | 1/2 | — |
+| a5_res010 | 1–5 | sí | 1 | 0.10 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 54.03 | 90 | 73.7 | 1/3 | 2257/2287 |
+| a5_locc12 | 1–5 | sí | 1 | 0.05 | 1.2 / −0.6 | ∞ | 360° | tiempo | 900 | 53.21 | 90 | 73.9 | 1/3 | 2286/2289 |
+| a5_gain5 | 1–5 | sí, con umbral del 5 % | 1 | 0.05 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 54.62 | 95 | 74.3 | 1/2 | 12/2292 |
+| a5_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | ∞ | 360° | tiempo | 900 | 51.28 | 235 | 73.0 | 0/2 | 2198/2200 |
+| b1_alcance3 | 1–5 | sí | 1 | 0.05 | 0.85 / −0.4 | 3 m (†) | 360° | tiempo | 900 | 51.90 | 85 | 74.3 | 1/2 | 2277/2281 |
+| b2_alcance3_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (†) | 360° | interrumpida | 729 | 50.59 | 230 | 59.0 | 0/2 | 1810/1814 |
+| b3_vuelta396_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (†) | 396° | tiempo | 900 | 51.06 | 235 | 72.6 | 0/2 | 2210/2214 |
+| b4_cierre_vuelta_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (†) | cierre | tiempo | 900 | 51.20 | 235 | 74.7 | 1/1 | 2208/2212 |
+| c1_completo_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (‡) | cierre | 2 vueltas | 633 | 50.60 | 235 | 53.0 | 1/1 | 1547/1551 |
+| **c2_final_seed2 (final)** | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (§) | cierre | 2 vueltas | 633 | 50.40 | 235 | 52.9 | 1/1 | 1549/1552 |
 
 (*) Versión de la mejora 5 sin el giro hasta tener el frente libre.
+(†) Sin margen en los rayos de los impactos lejanos (primera versión: borraban paredes). (‡) Con el margen de 0.3 m. (§) Configuración final: margen de 0.3 m, los rayos lejanos no rebajan celdas ocupadas y margen de 0.1 m antes de los impactos cercanos. "Vuelta completa": giro acumulado (360° o 396°) o cierre por posición (sec. 5.6). "2 vueltas": la ejecución terminó al cerrar una vuelta interior y otra exterior.
 
 Pruebas, en el orden en que se hicieron:
 1. **Odometría pura con las mejoras 1–4 (`prueba1`).** El robot se engancha a los 5.6 s al tramo central del tabique (una isla) y le da vueltas hasta el final. El mapa está limpio a los 90 s, pero a los 600 s tiene **paredes dobles**: copias del contorno giradas unos grados (figura [N]). → Hace falta la corrección de deriva (sec. 3.1).
 2. **Con corrección (`prueba2_corr`).** Misma trayectoria; paredes simples y nítidas, y vueltas superpuestas (figura [N]). → La corrección funciona. El robot sigue atrapado en la isla. → Mejora 5.
-3. **Mejora 5 (`prueba3_alterna`, `prueba4_alterna`).** El robot deja la isla y recorre el contorno exterior y todas las zonas (figura [N]). En la primera versión volvía a engancharse a la misma pared tras cambiar (t = 349 s); con el giro hasta tener el frente libre, cambia a otra (t = 362 s). **`prueba4_alterna` es el mapa definitivo** (`maps/final/`, figura 1).
+3. **Mejora 5 (`prueba3_alterna`, `prueba4_alterna`).** El robot deja la isla y recorre el contorno exterior y todas las zonas (figura [N]). En la primera versión volvía a engancharse a la misma pared tras cambiar (t = 349 s); con el giro hasta tener el frente libre, cambia a otra (t = 362 s). `prueba4_alterna` fue el primer mapa definitivo, pero la evaluación contra la escena (sec. 7.1) mostró paredes dobles: un 11 % de celdas fantasma.
 4. **Sin corrección con el controlador final (`a5_nocorr`).** Vuelven las paredes dobles. → La corrección es necesaria también con la mejora 5.
 5. **Celdas de 0.10 m (`a5_res010`).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
 6. **l_occ / l_free = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
 7. **Corrección solo si mejora un 5 % (`a5_gain5`).** Solo 12 barridos corregidos y paredes dobles. → Se corrige en cada barrido (sec. 3.1).
 8. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
 
+9. **Alcance de 3 m para marcar ocupado (`b1_alcance3`, misma semilla que `prueba4_alterna`).** Comparado sobre los mismos datos (sec. 7.2), las celdas fantasma bajan, pero los rayos lejanos borran paredes. → Margen de 0.3 m y no rebajar celdas ocupadas (sec. 4.2).
+10. **Semilla 2 y vuelta completa por giro acumulado (`b2_alcance3_seed2`, 360°; `b3_vuelta396_seed2`, 396°).** El robot no vuelve al pasillo (sec. 5.6). → Cierre de la vuelta por posición.
+11. **Cierre de vuelta por posición (`b4_cierre_vuelta_seed2`).** Recorre toda la escena y cierra una vuelta exterior y otra a la isla central. → Criterio de parada.
+12. **Configuración final (`c2_final_seed2`).** Todo lo anterior, con el margen de 0.1 m. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas.** **Es el mapa definitivo** (`maps/final/`, figura 1).
+
+### 7.1 Evaluación contra la escena
+El área conocida no sirve para juzgar el mapa (ver abajo), así que cada mapa se compara con la vista cenital de la escena (`scripts/a2_evaluate.py`). Es una evaluación posterior, sobre los ficheros guardados: no se ejecuta durante la simulación y no usa la pose del robot. El mapa se registra sobre la vista cenital con una transformación rígida, maximizando el mismo *likelihood field* del scan matching. Se mide:
+- **precisión:** % de celdas ocupadas a menos de 7.5 cm de un obstáculo real;
+- **fantasma:** % de celdas ocupadas a más de 10 cm de cualquier obstáculo, es decir, paredes dobles o copias desplazadas;
+- **cobertura de paredes:** % de la longitud de pared real con una celda ocupada a menos de 7.5 cm.
+
+| Ejecución | Precisión (%) | Fantasma (%) | Cobertura de paredes (%) |
+|---|---|---|---|
+| prueba1 (sin corrección) | 59.6 | 35.1 | 92.0 |
+| prueba2_corr | 93.0 | 4.6 | 95.8 |
+| prueba4_alterna (primer mapa definitivo) | 84.9 | 11.1 | 96.5 |
+| a5_nocorr | 60.4 | 30.8 | 75.0 |
+| a5_seed2 | 98.2 | 0.3 | 97.4 |
+| **c2_final_seed2 (`maps/final`)** | **99.9** | **0.0** | **97.9** |
+
+Tabla completa: `docs/evidencias/evaluacion_linea_base/evaluacion.md`. La figura de cada mapa (`evaluacion_<nombre>.png`) pinta en verde las celdas sobre una pared real y en rojo las fantasma, con la trayectoria encima.
+
+**Diagnóstico de las paredes dobles** (`docs/evidencias/paredes_dobles/`). La evolución de `prueba4_alterna` (`evolucion_final.png`) muestra que el muro norte y un tramo del tabique se dibujan primero vistos de lejos y otra vez, desplazados 20–25 cm, al pasar cerca. El lidar no es la causa (`calibracion_lidar.txt`): sobre un muro recto, la desviación de los impactos es menor de 2 cm incluso a 3.5–5 m. La causa es un error de rumbo pequeño al ver la pared de lejos, más la deriva residual. El scan matching busca solo en ±10 cm / ±3° y no hay cierre de bucles, así que el mapa ya escrito no se corrige.
+
+### 7.2 Comparar parámetros del mapa sobre el mismo recorrido
+Cada ejecución guarda los datos en bruto de los sensores (`raw_log.npz`: ángulo de los encoders en cada paso y cada barrido integrado). `scripts/a2_replay.py` repite con ellos el mismo cálculo (odometría, scan matching, EKF y mapa) con otros parámetros. Con los mismos parámetros, el mapa sale idéntico celda a celda. Así, los parámetros del mapa se comparan sin que cambie el recorrido, que depende mucho del azar.
+
+| Datos | Configuración del mapa | Precisión / fantasma / cobertura (%) | Celdas ocupadas borradas |
+|---|---|---|---|
+| `b1_alcance3` (semilla 1) | sin límite de alcance | 85.4 / 9.2 / 96.6 | — |
+| | 3 m | 87.1 / 7.8 / 76.3 | — |
+| | 3 m + margen de 0.3 m en los lejanos | 99.5 / 0.1 / 90.4 | 2833 |
+| | + no rebajar ocupadas + margen de 0.1 m en los cercanos | 99.7 / 0.2 / 90.5 | 1711 |
+| `b4_cierre_vuelta_seed2` (semilla 2) | sin límite de alcance | 97.3 / 0.6 / 95.1 | — |
+| | 3 m | 99.2 / 0.4 / 86.2 | — |
+| | 3 m + margen de 0.3 m | 99.4 / 0.3 / 96.7 | — |
+
+Evidencias: `docs/evidencias/paso1_alcance_ocupado/` (semilla 1, con el origen de las celdas fantasma en `origen_*.md`), `.../seed2/` y `docs/evidencias/borrado_paredes/`.
+
+**Borrado de paredes durante el recorrido** (`docs/evidencias/borrado_paredes/evaluacion.md`, datos de `c1_completo_seed2`). `a2_replay.py` cuenta las celdas ocupadas que dejan de estarlo tras cada barrido y las atribuye al primer tipo de rayo que las cruza. Todas eran pared real. Sin los ajustes, los rayos lejanos borraban 304 celdas y los cercanos 1346, el 73 % en la celda de la superficie. Al no dejar que los rayos lejanos rebajen celdas ocupadas, los primeros pasan a 0. Con el margen de 0.1 m, los segundos bajan a 709 y ya ninguno está en la superficie. En total, de 2051 a 1220 borrados (−40 %), con el mismo mapa final: 99.9 / 0.0 / 97.9.
+- Sin límite, casi todos los impactos que caen en celdas fantasma son de 2–5 m y de los primeros 60–180 s, cuando el mapa todavía tiene pocas paredes con las que alinear.
+- Con el límite de 3 m pero sin margen, la cobertura cae porque los rayos lejanos borran paredes.
+- Con el margen, las celdas fantasma también desaparecen. El scan matching alinea contra las paredes del propio mapa: si se borran paredes buenas, la pose se corrige peor y se crean copias desplazadas. Es el acoplamiento entre localización y mapa propio del SLAM.
+- La cobertura de la semilla 1 queda en el 90 % porque con ese recorrido el robot nunca entra en una de las habitaciones: sus paredes siempre quedan a más de 3 m.
+
 **Sobre el área conocida:** en todas las ejecuciones con corrección satura en ≈ 52 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo las ejecuciones sin corrección siguen creciendo después (figura 3): esa área de más es mapa duplicado fuera de la escena. En esta escena la cobertura mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital.
 
 Figuras:
-- **Figura 1:** vista cenital de la escena (`docs/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
-- **Figura 2:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 90, 360 y 900 s).
+- **Figura 1:** vista cenital de la escena (`docs/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`, copia de `c2_final_seed2`), con su evaluación (`docs/evidencias/completo/evaluacion_c2_final_seed2.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
+- **Figura 2:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 120, 480 y 630 s).
+- **Figura 9:** paredes dobles de `prueba4_alterna`: evolución y evaluación (`docs/evidencias/paredes_dobles/evolucion_final.png`, `docs/evidencias/evaluacion_linea_base/evaluacion_prueba4_alterna.png`).
+- **Figura 10:** alcance de 3 m, con y sin margen, sobre los mismos datos (`docs/evidencias/paso1_alcance_ocupado/evaluacion_*.png`).
+- **Figura 11:** recorrido con vuelta por giro acumulado (396°) y por cierre de posición (`docs/evidencias/mejora5_cierre_vuelta/evaluacion_*.png`).
 - **Figura 3:** curva de cobertura (`maps/report/cobertura.png`).
 - **Figura 4:** mosaico de mapas (`maps/report/mapas.png`).
 - **Figura 5:** `prueba1` frente a `prueba2_corr` (`docs/evidencias/fase3_correccion/mapas.png`).
@@ -221,12 +288,13 @@ Figuras:
 - La vista cenital se regenera con `python scripts/a2_scene_topview.py`.
 
 ## 8. Comentario crítico, conclusiones y mejoras
-- **Deriva de la odometría.** Es sobre todo angular: el seguimiento de paredes gira mucho (74 rad en 600 s) y un error pequeño por giro se acumula. Sin corrección, el mapa se estropea en pocos minutos. El scan matching contra el propio mapa + EKF la elimina en la práctica, con unos 27 ms por barrido. No hay cierre de bucles: el mapa es coherente, pero si el error se acumulara lentamente no habría forma de detectarlo. Tampoco hay forma de recuperarse si el robot se "pierde" (corrección mayor de ±10 cm / ±3° entre barridos); en las pruebas no ocurrió.
+- **Deriva de la odometría.** Es sobre todo angular: el seguimiento de paredes gira mucho (74 rad en 600 s) y un error pequeño por giro se acumula. Sin corrección, el mapa se estropea en pocos minutos. El scan matching contra el propio mapa + EKF la elimina en la práctica, con unos 27 ms por barrido. No hay cierre de bucles: el mapa es coherente, pero si el error se acumulara lentamente no habría forma de detectarlo. Tampoco hay forma de recuperarse si el robot se "pierde" (corrección mayor de ±10 cm / ±3° entre barridos); en las pruebas no ocurrió. El error residual de rumbo sí producía paredes dobles en las paredes vistas solo de lejos (sec. 7.1). Se ha evitado en el modelo del sensor (alcance de 3 m para marcar ocupado), no corrigiendo el mapa: lo que lo resolvería de raíz es el cierre de bucles.
 - **El controlador usa el rumbo estimado** (mejora 5). Por eso un cambio en la estimación (con o sin corrección) cambia también el recorrido (`a5_nocorr` frente a `prueba4_alterna`).
 - **Obstáculos por debajo del plano del lidar** (≈ 0.31 m): patas de la mesa, sofá… Los detectan los sónares, pero no quedan en el mapa.
 - **Controlador de la A1:** su rama "sin pared" nunca se ejecuta (sec. 5), y sin pared el robot describe círculos cerrados de ≈ 0.22 m. Con la mejora 5, esos círculos cuentan como una vuelta y el robot vuelve a AVANZAR.
-- **Limitaciones del seguimiento de paredes:** no pasa por el centro de las habitaciones (aquí el lidar de 5 m lo compensa) y no sabe cuándo ha terminado: las ejecuciones duran un tiempo fijo. La mejora 5 evita quedarse en una isla, pero la siguiente pared se elige al azar y puede repetirse. Si al cambiar de pared hay obstáculos en todas direcciones, tras girar 270° se engancha a la pared que tiene delante (`a5_seed2`, t = 356 s).
-- **Coste computacional** en Python y en modo síncrono, con la vista en vivo: 649 s reales por 900 s simulados con corrección (`prueba4_alterna`) frente a 594 s sin ella (`a5_nocorr`). La corrección añade un ≈ 10 %.
+- **Limitaciones del seguimiento de paredes:** no pasa por el centro de las habitaciones (aquí el lidar de 5 m lo compensa). El criterio de parada (una vuelta interior y otra exterior) no garantiza haber visto toda la escena: con la semilla 1, el robot nunca entra en una de las habitaciones y sus paredes, siempre a más de 3 m, quedan en parte sin marcar (90 % de cobertura frente al 98 % con la semilla 2). La mejora 5 evita quedarse en una isla, pero la siguiente pared se elige al azar y puede repetirse. Si al cambiar de pared hay obstáculos en todas direcciones, tras girar 270° se engancha a la pared que tiene delante (`a5_seed2`, t = 356 s).
+- **Coste computacional** en Python y en modo síncrono, con la vista en vivo: 649 s reales por 900 s simulados con corrección (`prueba4_alterna`) frente a 594 s sin ella (`a5_nocorr`). La corrección añade un ≈ 10 %. Sin dibujar la escena en CoppeliaSim (`--no-render`; el lidar sigue funcionando), la ejecución final tardó 429 s reales por 633 s simulados.
+- **Borrado residual de paredes.** Con los ajustes del modelo del sensor, las celdas de pared que se borran durante el recorrido (y se recuperan al volver a verlas) bajan un 40 %. Quedan las que borran los rayos cercanos casi rasantes y los haces sin impacto que rozan las puntas de los tabiques. El mapa final no las pierde.
 
 **Conclusiones:** [redactar en 4–5 líneas: mapa probabilístico correcto y reutilizable en la A3, la corrección de deriva imprescindible, la mejora 5 permite recorrer toda la escena sin planificación.]
 

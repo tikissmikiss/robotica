@@ -15,6 +15,8 @@ Comprobación del lidar Hokuyo de la escena abierta (docs/PLAN_A2.md, sec. 0.3):
    a +90° (izquierda), -90° (derecha) y 0° (frente) con los sónares 0, 7 y
    3/4. Solo es concluyente con una pared a menos de 1 m de un lado (los
    sónares no ven más lejos) y la altura de sónar y lidar es distinta.
+5. Precisión de los impactos sobre la pared recta con más impactos, según
+   la distancia y el ángulo de incidencia.
 
 El orden correcto se pasa a a2_mapping.py con --lidar-order.
 
@@ -33,7 +35,7 @@ import numpy as np
 
 from core import Coppelia
 from core import P3DX
-from a2.lidar import BEAM_ORDERS, beam_angles
+from a2.lidar import BEAM_ORDERS, beam_angles, hokuyo_to_points
 
 EXPECTED_BEAMS = 684
 
@@ -133,6 +135,43 @@ def check_with_sonars(ranges, sonar):
               f'0°: {range_at(ranges, angles, 0):.3f} m')
 
 
+def check_wall_accuracy(ranges):
+    '''Precisión de los impactos sobre la pared recta con más impactos
+    (RANSAC + mínimos cuadrados): desviación respecto a la recta según la
+    distancia y el ángulo de incidencia. Sirvió para descartar que las
+    paredes dobles vinieran del lidar (docs/PLAN_A2.md, D7).'''
+    points, hit = hokuyo_to_points(ranges)
+    points = points[hit]
+    rng = np.random.default_rng(0)
+    best = np.zeros(len(points), bool)
+    for _ in range(3000):
+        a, b = points[rng.choice(len(points), 2, replace=False)]
+        normal = np.array([a[1] - b[1], b[0] - a[0]]) / np.linalg.norm(b - a)
+        inliers = np.abs((points - a) @ normal) < 0.03
+        if inliers.sum() > best.sum():
+            best = inliers
+    mean = points[best].mean(axis=0)
+    normal = np.linalg.svd(points[best] - mean)[2][1]
+    if mean @ normal < 0:
+        normal = -normal                       # + = detrás de la pared
+    deviation = (points - mean) @ normal
+    near = np.abs(deviation) < 0.4
+    distance = np.linalg.norm(points, axis=1)
+    incidence = np.degrees(np.arcsin(np.clip(points @ normal / distance, 0, 1)))
+    print(f'*** precisión sobre la pared recta más cercana ({mean @ normal:.2f} m; '
+          f'{near.sum()} impactos; + = detrás de la pared):')
+    # Percentil 90 y no máximo: cerca de una esquina entran en la franja
+    # de ±0.4 m algunos impactos de la pared perpendicular.
+    print('  distancia (m)  impactos  incidencia (°)  desviación media / p90 de |desv.| (cm)')
+    for lo, hi in ((0, 1.5), (1.5, 2.5), (2.5, 3.5), (3.5, 5.0)):
+        sel = near & (distance >= lo) & (distance < hi)
+        if sel.any():
+            print(f'  {lo:3.1f}-{hi:3.1f}        {sel.sum():5d}     '
+                  f'{incidence[sel].min():5.1f}-{incidence[sel].max():5.1f}      '
+                  f'{100 * deviation[sel].mean():+5.2f} / '
+                  f'{100 * np.percentile(np.abs(deviation[sel]), 90):4.2f}')
+
+
 def main():
     coppelia = Coppelia()
     sim = coppelia.sim
@@ -163,6 +202,7 @@ def main():
     if packets is not None:
         check_with_packets(ranges, *packets)
     check_with_sonars(ranges, sonar)
+    check_wall_accuracy(ranges)
     print('  Pasar el orden correcto con --lidar-order (o cambiar el valor '
           'por defecto en a2_mapping.py) y anotarlo en docs/PLAN_A2.md, 0.3.')
 

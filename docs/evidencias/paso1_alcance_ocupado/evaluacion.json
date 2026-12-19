@@ -1,0 +1,43 @@
+[
+  {
+    "name": "b1_alcance_inf",
+    "occupied_cells": 2051,
+    "precision_pct": 85.4,
+    "phantom_pct": 9.2,
+    "phantom_cells": 188,
+    "wall_coverage_pct": 96.6,
+    "registration": [
+      1.064,
+      -1.387,
+      210.65
+    ],
+    "phantom_hits": 10008
+  },
+  {
+    "name": "b1_alcance3",
+    "occupied_cells": 1283,
+    "precision_pct": 87.1,
+    "phantom_pct": 7.8,
+    "phantom_cells": 100,
+    "wall_coverage_pct": 76.3,
+    "registration": [
+      1.07,
+      -1.35,
+      211.25
+    ]
+  },
+  {
+    "name": "b1_margen03",
+    "occupied_cells": 1393,
+    "precision_pct": 99.5,
+    "phantom_pct": 0.1,
+    "phantom_cells": 2,
+    "wall_coverage_pct": 90.4,
+    "registration": [
+      1.046,
+      -1.464,
+      210.2
+    ],
+    "phantom_hits": 333
+  }
+]

@@ -21,7 +21,9 @@ import math
 import numpy as np
 
 from .odometry import wrap_angle
-from .params import (LIDAR_FOV, LIDAR_MAX_RANGE, LIDAR_MIN_RANGE,
+from .params import (FAR_HIT_FREE_MARGIN, FAR_HIT_KEEP_OCCUPIED, HIT_FREE_MARGIN,
+                     LIDAR_FOV, LIDAR_MAX_RANGE,
+                     LIDAR_MIN_RANGE, OCC_MAX_RANGE,
                      SCAN_MIN_MOVE, SCAN_MIN_TURN)
 
 BEAM_ORDERS = ('ccw', 'cw', 'halves-swapped')
@@ -87,12 +89,34 @@ class LidarMapper:
     Con un `matcher` (fase 3, a2/scan_matching.py), antes de integrar el
     barrido se alinea con el mapa y la pose se corrige con el EKF: así el
     barrido se integra con la pose corregida y no deforma el mapa.
+
+    Solo los impactos a menos de `occ_max_range` marcan su celda como
+    ocupada. Los más lejanos solo liberan su rayo, y con dos protecciones
+    para no borrar las paredes ya marcadas de cerca (su +L_OCC ya no
+    compensa la resta del rayo):
+    - el rayo se corta `far_margin` antes del impacto;
+    - no rebaja ninguna celda que ya esté ocupada. Hace falta además del
+      margen: un rayo casi rasante va casi paralelo a la pared y atraviesa
+      celdas de ella mucho antes del impacto (con 5° de incidencia y 3 cm
+      de error de pose, hasta ~0.9 m antes). Cualquier error de rumbo desplaza el
+    impacto en proporción a la distancia, y una pared vista de lejos con un
+    rumbo algo equivocado quedaba escrita en el mapa para siempre; al pasar
+    después cerca, se dibujaba otra vez en su sitio (paredes dobles). El
+    scan matching sí usa todos los impactos: los lejanos son los que mejor
+    fijan el giro.
     '''
 
-    def __init__(self, grid, beam_order='ccw', matcher=None):
+    def __init__(self, grid, beam_order='ccw', matcher=None,
+                 occ_max_range=OCC_MAX_RANGE, far_margin=FAR_HIT_FREE_MARGIN,
+                 far_keep_occupied=FAR_HIT_KEEP_OCCUPIED,
+                 hit_margin=HIT_FREE_MARGIN):
         self.grid = grid
         self.beam_order = beam_order
         self.matcher = matcher
+        self.occ_max_range = occ_max_range
+        self.far_margin = far_margin
+        self.far_keep_occupied = far_keep_occupied
+        self.hit_margin = hit_margin
         self.last_pose = None       # pose del último barrido integrado
 
     def needs_scan(self, pose):
@@ -116,6 +140,20 @@ class LidarMapper:
             measured = self.matcher.match(self.grid, pose, points[hit])
             if measured is not None:
                 pose = odometry.correct(measured)
-        self.grid.update(pose, points, hit)
+        far, free_points = self.free_extent(points, hit)
+        self.grid.update(pose, points, hit & ~far,
+                         weak=far if self.far_keep_occupied else None,
+                         free_points=free_points)
         self.last_pose = pose
         return pose
+
+    def free_extent(self, points, hit):
+        '''(far, free_points): qué impactos son lejanos (no marcan ocupado) y
+        hasta dónde libera cada rayo. Los haces sin impacto, hasta su
+        extremo; los impactos, `hit_margin` antes (lejanos: `far_margin`).'''
+        distance = np.hypot(points[:, 0], points[:, 1])
+        far = hit & (distance >= self.occ_max_range)
+        margin = np.where(far, self.far_margin, np.where(hit, self.hit_margin, 0.0))
+        free_points = points * (np.maximum(distance - margin, 0)
+                                / np.maximum(distance, 1e-9))[:, None]
+        return far, free_points

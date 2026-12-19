@@ -1,0 +1,43 @@
+[
+  {
+    "name": "b4_alcance_inf",
+    "occupied_cells": 1876,
+    "precision_pct": 97.3,
+    "phantom_pct": 0.6,
+    "phantom_cells": 11,
+    "wall_coverage_pct": 95.1,
+    "registration": [
+      0.991,
+      -1.414,
+      210.5
+    ],
+    "phantom_hits": 461
+  },
+  {
+    "name": "b4_cierre_vuelta_seed2",
+    "occupied_cells": 1204,
+    "precision_pct": 99.2,
+    "phantom_pct": 0.4,
+    "phantom_cells": 5,
+    "wall_coverage_pct": 86.2,
+    "registration": [
+      0.997,
+      -1.484,
+      209.35
+    ]
+  },
+  {
+    "name": "b4_margen03",
+    "occupied_cells": 1504,
+    "precision_pct": 99.4,
+    "phantom_pct": 0.3,
+    "phantom_cells": 4,
+    "wall_coverage_pct": 96.7,
+    "registration": [
+      1.008,
+      -1.491,
+      209.65
+    ],
+    "phantom_hits": 154
+  }
+]

@@ -14,15 +14,25 @@ de la práctica A3. Usa los sónares y el rumbo estimado por la odometría.
                                                    WALL_EXIT_CLEAR s tras cambiar
                                                    de pared); la pared se sigue
                                                    por el lado más cercano
-  SEGUIR_PARED      controlador de la A1 por ese CAMBIAR_DE_PARED cuando el giro
-                    lado (izquierda o derecha)     acumulado llega a ±WALL_LOOP_TURN
-                                                   (+: ha rodeado una isla; -: ha
-                                                   recorrido el contorno exterior)
+  SEGUIR_PARED      controlador de la A1 por ese CAMBIAR_DE_PARED al cerrar una
+                    lado (izquierda o derecha)     vuelta: alejarse WALL_LOOP_LEAVE
+                                                   del punto de inicio y volver a
+                                                   menos de WALL_LOOP_CLOSE, con un
+                                                   giro acumulado de al menos
+                                                   WALL_LOOP_MIN_TURN (o, como
+                                                   último recurso, al acumular
+                                                   WALL_LOOP_MAX_TURN). Signo del
+                                                   giro: + ha rodeado una isla;
+                                                   - el contorno exterior
   CAMBIAR_DE_PARED  gira en el sitio hacia el    AVANZAR al girar WALL_EXIT_TURN
                     lado contrario de la pared     con el frente libre (o al girar
                                                    WALL_EXIT_MAX_TURN)
 
 La orden de cualquier estado pasa después por el suavizado (_smooth).
+
+Fin de la exploración: explored_both() se cumple al cerrar (volviendo al
+punto de inicio) una vuelta a una pared interior y otra al contorno
+exterior, en cualquier orden; scripts/a2_mapping.py termina entonces.
 
 Mejoras sobre la A1 (ver D5):
   1. AVANZAR -> SEGUIR_PARED: sin pared a menos de 1 m a la izquierda, la
@@ -41,9 +51,13 @@ Mejoras sobre la A1 (ver D5):
      al rodear un obstáculo aislado (+360° hacia la pared por vuelta) y
      hacia la izquierda al recorrer el contorno de la habitación (-360°);
      por la izquierda, al revés. El giro acumulado desde que empezó a
-     seguir la pared (odometría) dice cuándo ha dado una vuelta entera y
-     a qué: al llegar a ±360° el robot gira hacia el lado contrario de la
-     pared y vuelve a AVANZAR hasta otra pared. Así alterna entre paredes
+     seguir la pared (odometría) dice a qué ha dado la vuelta. La vuelta se
+     da por cerrada al volver al punto donde empezó a seguir la pared: el
+     giro acumulado no sirve para eso, porque no crece de forma regular
+     (cada punta de tabique suma 180° de golpe) y llegaba a ±360° antes de
+     cerrar la vuelta, justo antes de volver al pasillo
+     (maps/b3_vuelta396_seed2). Entonces el robot gira hacia el lado
+     contrario de la pared y vuelve a AVANZAR hasta otra pared. Así alterna entre paredes
      interiores y el contorno exterior, siempre en bucle, y no se queda
      dando vueltas a la misma pared.
 
@@ -64,6 +78,7 @@ Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
 '''
 
+import math
 import random
 from enum import Enum
 
@@ -71,7 +86,9 @@ from .odometry import wrap_angle
 from .params import (FORWARD_SPEED, MAX_ANGULAR_ACCEL, MAX_LINEAR_ACCEL,
                      WALL_EXIT_CLEAR, WALL_EXIT_MAX_TURN, WALL_EXIT_SPEED,
                      WALL_EXIT_TURN,
-                     WALL_FOUND_FRONT, WALL_FOUND_SIDE, WALL_LOOP_TURN,
+                     WALL_FOUND_FRONT, WALL_FOUND_SIDE, WALL_LOOP_CLOSE,
+                     WALL_LOOP_LEAVE, WALL_LOOP_MAX_TURN, WALL_LOOP_MIN_TURN,
+                     WALL_LOOP_TURN,
                      WANDER_PERIOD, WANDER_TURN_MAX, WHEEL_BASE, WHEEL_RADIUS)
 
 LEFT, RIGHT = 'IZQ', 'DER'   # lado de la pared que se sigue
@@ -85,8 +102,13 @@ class State(Enum):
 
 class Controller:
 
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, loop_closure=True, loop_turn=WALL_LOOP_TURN):
         self.rng = random.Random(seed)
+        self.loop_closure = loop_closure   # False: criterio anterior, solo
+        self.loop_turn = loop_turn         # el giro (rad, WALL_LOOP_TURN)
+        self.position = (0.0, 0.0)   # posición estimada (odometría)
+        self.loop_start = None       # dónde empezó a seguir la pared
+        self.left_start = False      # ¿se ha alejado ya de ese punto?
         self.state = State.AVANZAR
         self.side = None             # LEFT o RIGHT al encontrar la pared
         self.transitions = []        # (t, estado anterior, estado nuevo)
@@ -98,6 +120,10 @@ class Controller:
         self.turned = 0.0            # giro acumulado en el estado actual
         self.ignore_sides_until = 0.0
         self.loops = {'interior': 0, 'exterior': 0}   # vueltas completas
+        # De ellas, las cerradas volviendo al punto de inicio (no por el
+        # último recurso de WALL_LOOP_MAX_TURN): deciden el fin de la
+        # exploración (explored_both).
+        self.closed_loops = {'interior': 0, 'exterior': 0}
 
     @property
     def label(self):
@@ -106,9 +132,11 @@ class Controller:
             return f'{self.state.value}_{self.side}'
         return self.state.value
 
-    def step(self, t, sonar, heading):
+    def step(self, t, sonar, pose):
         '''Velocidades de las ruedas (w_r, w_l) para este paso.
-        heading: rumbo estimado del robot (rad), para medir cuánto gira.'''
+        pose: (x, y, rumbo) estimados por la odometría, para medir cuánto
+        gira y saber cuándo ha vuelto al punto de partida.'''
+        self.position, heading = (pose[0], pose[1]), pose[2]
         if self.last_heading is not None:
             self.turned += wrap_angle(heading - self.last_heading)
         self.last_heading = heading
@@ -141,11 +169,34 @@ class Controller:
         # Giro acumulado HACIA la pared: a la izquierda si la pared está a la
         # izquierda, a la derecha si está a la derecha.
         toward_wall = self.turned if self.side == LEFT else -self.turned
-        if abs(toward_wall) >= WALL_LOOP_TURN:
-            self.loops['interior' if toward_wall > 0 else 'exterior'] += 1
+        closed = self._loop_closed(abs(toward_wall))
+        if closed:
+            kind = 'interior' if toward_wall > 0 else 'exterior'
+            self.loops[kind] += 1
+            if closed == 'cerrada':
+                self.closed_loops[kind] += 1
             self._go_to(State.CAMBIAR_DE_PARED, t)
             return self._cambiar_de_pared(t, sonar)
         return self._follow_wall(sonar)
+
+    def _loop_closed(self, turned):
+        '''¿Ha dado una vuelta completa a la pared que sigue? 'cerrada' si ha
+        vuelto al punto de inicio, 'forzada' por el último recurso (o con el
+        criterio anterior, solo de giro) y None si no.'''
+        if not self.loop_closure:
+            return 'forzada' if turned >= self.loop_turn else None
+        distance = math.dist(self.position, self.loop_start)
+        if distance > WALL_LOOP_LEAVE:
+            self.left_start = True
+        if self.left_start and distance < WALL_LOOP_CLOSE and turned >= WALL_LOOP_MIN_TURN:
+            return 'cerrada'
+        return 'forzada' if turned >= WALL_LOOP_MAX_TURN else None
+
+    def explored_both(self):
+        '''¿Ha cerrado ya al menos una vuelta a una pared interior y otra al
+        contorno exterior? Es el criterio de fin de la exploración: para
+        entonces ha recorrido las paredes de los dos tipos.'''
+        return all(n >= 1 for n in self.closed_loops.values())
 
     def _cambiar_de_pared(self, t, sonar):
         '''Girar en el sitio hacia el lado contrario de la pared y volver a
@@ -187,6 +238,8 @@ class Controller:
         old = self.label
         self.state = state
         self.turned = 0.0            # el giro se mide desde el cambio
+        self.loop_start = self.position   # y la vuelta, desde aquí
+        self.left_start = False
         self.transitions.append((round(t, 2), old, self.label))
 
 

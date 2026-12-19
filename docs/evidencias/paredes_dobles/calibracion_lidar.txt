@@ -1,0 +1,30 @@
+*** connecting to coppeliasim
+*** getting p3dx handles PioneerP3DX
+*** objetos bajo el lidar:
+  /PioneerP3DX/lidar
+  /PioneerP3DX/lidar/Script
+  /PioneerP3DX/lidar/body
+  /PioneerP3DX/lidar/sensor1  (sensor de visión, FOV=120.0°, resolución=[256, 1])
+  /PioneerP3DX/lidar/sensor2  (sensor de visión, FOV=120.0°, resolución=[256, 1])
+  /PioneerP3DX/lidar/sensor1/Script
+  /PioneerP3DX/lidar/sensor2/Script
+*** done
+*** lidarData: 684 distancias, min=0.981 m, max=5.000 m
+*** ángulos medidos: haz 0 -120.000°, haz 341 +0.000°, haz 342 +0.000°, último +120.000°, paso +0.3519°
+    las distancias de los paquetes coinciden con lidarData: True
+*** error máximo de beam_angles() frente a los ángulos medidos:
+  ccw                0.000°   <- usar --lidar-order ccw
+  cw               179.824°
+  halves-swapped   120.000°
+*** sónares (alcance 1 m): 0 (+90°) = 0.911 m, 7 (-90°) = 1.000 m, 3/4 (frente) = 0.900/1.000 m
+*** lidar según cada orden de haces:
+  ccw             +90°: 1.316 m   -90°: 1.314 m   0°: 1.480 m
+  cw              +90°: 1.314 m   -90°: 1.316 m   0°: 1.480 m
+  halves-swapped  +90°: 4.989 m   -90°: 1.035 m   0°: 1.135 m
+*** precisión sobre la pared recta más cercana (0.98 m; 405 impactos; + = detrás de la pared):
+  distancia (m)  impactos  incidencia (°)  desviación media / p90 de |desv.| (cm)
+  0.0-1.5          281      26.1- 89.8      -0.22 / 0.28
+  1.5-2.5           91      23.7- 40.9      +0.11 / 0.51
+  2.5-3.5           21      16.3- 23.3      +0.26 / 1.58
+  3.5-5.0           12      12.0- 15.9      +0.50 / 1.98
+  Pasar el orden correcto con --lidar-order (o cambiar el valor por defecto en a2_mapping.py) y anotarlo en docs/PLAN_A2.md, 0.3.

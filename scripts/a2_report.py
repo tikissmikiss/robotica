@@ -14,7 +14,8 @@ Uso (desde la raíz del repo):
         --out docs/evidencias/fase3_correccion   # comparar solo algunas
     python scripts/a2_report.py --dir results   # pruebas del simulador falso
 
-Sin --runs se omite maps/final, que es una copia de otra ejecución.
+Sin --runs se omiten maps/final, que es una copia de otra ejecución, y las
+reproducciones de scripts/a2_replay.py.
 
 Requiere matplotlib: pip install -e ".[report]"
 
@@ -64,6 +65,14 @@ COLUMNS = [
     ('Celda (m)', lambda run: run['params']['res']),
     ('l_occ', lambda run: run['params']['l_occ']),
     ('l_free', lambda run: run['params']['l_free']),
+    # Alcance máximo de los impactos que marcan ocupado; las ejecuciones
+    # anteriores al 19/12 no tenían límite.
+    ('Alcance ocupado (m)', lambda run: str(
+        run['params'].get('occ_max_range', float('inf'))).replace('inf', '∞')),
+    # Las reconstrucciones de scripts/a2_replay.py usan los datos de otra
+    # ejecución, con el mismo recorrido.
+    ('Datos de', lambda run: os.path.basename(run.get('replayed_from', ''))
+     or 'propios'),
     ('Orden lidar', lambda run: run['params']['lidar_order']),
     ('Fin', lambda run: run['end_reason']),
     ('t sim (s)', lambda run: run['sim_time_s']),
@@ -73,6 +82,11 @@ COLUMNS = [
     ('Cambios de pared (int./ext.)', lambda run: (
         '{interior}/{exterior}'.format(**run['wall_loops'])
         if 'wall_loops' in run else None)),
+    # Criterio de vuelta completa (mejora 5): cierre por posición (desde el
+    # 19/12) o umbral de giro acumulado (antes; 360° salvo que se indique).
+    ('Vuelta completa', lambda run: 'cierre' if run['params'].get('loop_closure')
+     else f"{run['params'].get('wall_loop_turn', 360):g}°"
+     if 'wall_loops' in run else None),
     ('Barridos corregidos', lambda run: (
         f"{run['matcher']['corrected']}/{run['matcher']['calls']}"
         if run.get('matcher') else None)),
@@ -183,8 +197,10 @@ def main():
         os.path.join(args.dir, '*')) if os.path.isdir(path))
     runs = load_runs(folders)
     if not args.runs:
-        # maps/final es una copia de otra ejecución: no repetirla.
-        runs = [run for run in runs if 'copied_from' not in run]
+        # maps/final es una copia de otra ejecución, y las reproducciones de
+        # a2_replay.py reutilizan los datos de otra: no repetirlas.
+        runs = [run for run in runs
+                if 'copied_from' not in run and 'replayed_from' not in run]
     if not runs:
         raise SystemExit(f'no hay ejecuciones con map.json en {args.dir}')
 

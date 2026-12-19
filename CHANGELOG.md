@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `a2_fakesim.py --slip` to simulate wheel slip; the fake sonars are now cones
 - `a2_report.py`: result table with improvements, drift correction, seed, wall changes and corrected scans
 - `a2_mapping.py --match-min-gain` (scan matching acceptance threshold, 0 = always correct) and `a2_scene_topview.py` (top view of the scene)
+- `a2_evaluate.py`: map accuracy against the scene top view (precision, phantom cells from double walls, wall coverage), origin of the phantom cells and map evolution between snapshots
+- Raw sensor log (`raw_log.npz`: encoders and integrated scans) in every run, and `a2_replay.py` to rebuild a map with other parameters from it (identical with the same parameters); it also counts the occupied cells erased by each ray type
+- Only hits closer than 3 m mark cells as occupied (`--occ-max-range`); the rays of farther hits stop 0.3 m before the hit and never lower occupied cells (`--far-margin`, `--far-keep-occupied`)
+- Rays of near hits stop 0.1 m before the hit (`--hit-margin`, obstacle thickness of the inverse sensor model)
+- The wall loop is closed by position: back within 0.5 m of the point where the robot started following the wall (`--loop-closure`, `--no-loop-closure` for the accumulated turn criterion, `--wall-loop-turn`)
+- Stop criterion: the run ends after closing one loop around an interior wall and one around the outer boundary (`--stop-after-loops`)
+- `a2_mapping.py --no-render` disables the CoppeliaSim scene rendering during the run (much lower CPU load)
+- `a2_calibrate_lidar.py` measures the hit accuracy on a straight wall
 
 ### Fixed
 

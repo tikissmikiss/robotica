@@ -1,0 +1,44 @@
+[
+  {
+    "name": "c2_final_seed2",
+    "occupied_cells": 1675,
+    "precision_pct": 99.9,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.9,
+    "registration": [
+      0.997,
+      -1.52,
+      208.7
+    ],
+    "erased_events": null
+  },
+  {
+    "name": "c1_completo_seed2",
+    "occupied_cells": 1480,
+    "precision_pct": 100.0,
+    "phantom_pct": 0.0,
+    "phantom_cells": 0,
+    "wall_coverage_pct": 97.6,
+    "registration": [
+      1.004,
+      -1.494,
+      209.5
+    ],
+    "erased_events": null
+  },
+  {
+    "name": "final",
+    "occupied_cells": 2018,
+    "precision_pct": 84.9,
+    "phantom_pct": 11.1,
+    "phantom_cells": 224,
+    "wall_coverage_pct": 96.5,
+    "registration": [
+      1.106,
+      -1.357,
+      211.65
+    ],
+    "erased_events": null
+  }
+]

@@ -20,6 +20,9 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
   - Material para la memoria: `python scripts/a2_report.py`. Lee `maps/*/map.json` y escribe en `maps/report/` las tablas, la curva de cobertura y el mosaico de mapas. Necesita `pip install -e ".[report]"`.
     - Con `--runs maps/a maps/b --out docs/evidencias/<tema>` genera la comparación de solo esas ejecuciones.
   - Vista cenital de la escena: `python scripts/a2_scene_topview.py`.
+  - Evaluación de los mapas contra la escena (precisión, celdas fantasma o paredes dobles, cobertura de paredes): `python scripts/a2_evaluate.py maps/a maps/b --out docs/evidencias/<tema>`.
+  - Cada ejecución guarda `raw_log.npz` (encoders y barridos). `python scripts/a2_replay.py maps/<ejecución> --name <nuevo> [--occ-max-range …]` reconstruye el mapa con otros parámetros sin CoppeliaSim; con los mismos parámetros sale idéntico. Así se comparan parámetros del mapa sobre el mismo recorrido.
+  - Simular siempre con `--show` (el usuario quiere ver el mapa), también en el simulador falso. En el portátil, CoppeliaSim con la vista 3D lo apagó varias veces por temperatura: usar `--no-render` y no lanzar cálculos pesados mientras simula.
   - Mapa definitivo para la A3: `maps/final/`. Figuras que justifican cada decisión: `docs/evidencias/` (las de `docs/evidencias/fakesim/` son solo historial de depuración).
   - Borrador de la memoria: `docs/MEMORIA_BORRADOR.md`. Rellenar los `[PENDIENTE: …]` con resultados de CoppeliaSim. **La memoria no menciona el simulador falso**: si una decisión se tomó con él y necesita evidencia, se genera en CoppeliaSim.
 - Solo se usa el lidar Hokuyo (`scenes/pioneer-lidar-hokuyo.ttt`).

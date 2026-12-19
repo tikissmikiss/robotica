@@ -54,22 +54,34 @@ class OccupancyGrid:
         return (ix >= 0) & (ix < self.n) & (iy >= 0) & (iy < self.n)
 
     # --- Actualización con un barrido -------------------------------------
-    def update(self, pose, points, hit):
+    def update(self, pose, points, hit, weak=None, free_points=None):
         '''Integrar un barrido del lidar.
 
         pose    (x, y, theta) del sensor en el marco del mapa
         points  Nx2, extremo de cada haz en el marco del sensor
         hit     N bool, True si el haz terminó en un obstáculo
+        weak    N bool o None: haces poco fiables (impactos lejanos, ver
+                LidarMapper) que liberan su rayo pero no pueden rebajar
+                una celda que ya está ocupada
+        free_points  Nx2 o None: hasta dónde libera cada rayo, si no es
+                hasta su extremo (ver LidarMapper)
         '''
         if len(points) == 0:
             return
+        if weak is None:
+            weak = np.zeros(len(points), bool)
         end_x, end_y = self._to_map_frame(pose, points)
         start_ix, start_iy = self.world_to_cell(pose[0], pose[1])
         end_ix, end_iy = self.world_to_cell(end_x, end_y)
-
         occupied = self._flat_indices(end_ix[hit], end_iy[hit])
+        if free_points is not None:
+            end_ix, end_iy = self.world_to_cell(*self._to_map_frame(pose, free_points))
         crossed = self._flat_indices(*self._cells_before_end(
-            start_ix, start_iy, end_ix, end_iy))
+            start_ix, start_iy, end_ix[~weak], end_iy[~weak]))
+        crossed_weak = self._flat_indices(*self._cells_before_end(
+            start_ix, start_iy, end_ix[weak], end_iy[weak]))
+        already_occupied = self.L.reshape(-1)[crossed_weak] > logodds(OCC_PROB)
+        crossed = np.union1d(crossed, crossed_weak[~already_occupied])
         free = np.setdiff1d(crossed, occupied)    # un impacto no se libera
 
         self._add(free, self.l_free)
