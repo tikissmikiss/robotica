@@ -1,17 +1,17 @@
 '''
 a2
 
-Práctica A2 (MUIA Robots Autónomos): exploración y construcción de un mapa
-de ocupación con el Pioneer 3-DX en CoppeliaSim. Las decisiones de diseño
-están en docs/PLAN_A2.md.
+Exploración y construcción de un mapa de ocupación con el Pioneer 3-DX en
+CoppeliaSim.
 
   params.py          todos los parámetros ajustables
-  odometry.py        pose estimada con los encoders de las ruedas
+  odometry.py        pose estimada con los encoders de las ruedas (y EKF)
+  scan_matching.py   alineación de cada barrido con el mapa
   lidar.py           barridos del Hokuyo -> puntos, e integración en el mapa
   occupancy_grid.py  mapa de ocupación log-odds
   map_io.py          guardar, cargar y dibujar mapas (npz y png)
   run_recorder.py    registro y resultados de una ejecución
-  controller.py      controlador del robot (por ahora, el de la A1)
+  controller.py      controlador del robot (exploración siguiendo paredes)
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 

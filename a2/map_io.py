@@ -1,17 +1,14 @@
 '''
 map_io.py
 
-Guardar, cargar y dibujar mapas (decisión D4 de docs/PLAN_A2.md).
+Guardar, cargar y dibujar mapas.
 
 save_map() crea:
   <base>.npz        log-odds, celdas observadas, resolución, origen,
                     trayectoria y umbrales libre/ocupado; se vuelve a
-                    cargar con load_map() (A3)
+                    cargar con load_map()
   <base>.png        probabilidad en grises (blanco libre, negro ocupado)
   <base>_traj.png   igual, con la trayectoria estimada en azul
-
-Es lo que recomienda el enunciado para la A3: un array (.npz) y una imagen
-de mapa de bits (.png) (D4).
 
 En todas las imágenes, el eje y del mapa apunta hacia arriba (la fila 0 de
 la imagen es la y máxima).

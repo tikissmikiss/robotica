@@ -75,7 +75,7 @@ class RunRecorder:
     def save(self, grid, odometry, controller, end_reason, params,
              matcher_stats=None):
         '''Guardar el mapa y map.json al terminar la ejecución.
-        matcher_stats: estadísticas del scan matching (fase 3), o None.'''
+        matcher_stats: estadísticas del scan matching, o None.'''
         self.coverage.append((round(self.t, 2), round(grid.known_area(), 3)))
         info = {
             'name': os.path.basename(os.path.normpath(self.folder)),
@@ -116,12 +116,10 @@ class RawLog:
     encoders en cada paso y cada barrido del lidar que se integró en el mapa,
     con el paso en el que se tomó.
 
-    Con esto, scripts/a2_replay.py repite exactamente el mismo cálculo de la
-    pose y el mapa (odometría, scan matching, EKF, log-odds) con otros
-    parámetros, sobre los mismos datos. No hay nada del simulador aparte de
-    los sensores: ni pose ni verdad del terreno. Los barridos se guardan en
-    float32 si eso no pierde precisión y si no en float64, para que la
-    repetición sea exacta (6 o 12 MB sin comprimir en 900 s).
+    Con estos datos, scripts/a2_replay.py repite el cálculo de la pose y el
+    mapa con otros parámetros. Solo hay datos de los sensores: ni la pose
+    del simulador ni la verdad del terreno. Los barridos se guardan en
+    float32 si no pierden precisión y, si no, en float64.
     '''
 
     def __init__(self):

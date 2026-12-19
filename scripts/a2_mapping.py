@@ -1,12 +1,9 @@
 '''
 a2_mapping.py
 
-Práctica A2: el Pioneer 3-DX recorre la escena con el controlador de la A1
-ampliado (a2/controller.py) y construye un mapa de ocupación con el lidar
-Hokuyo. Ver docs/PLAN_A2.md.
-
-La pose se estima SOLO con los encoders de las ruedas: no se usa ninguna
-función del simulador que devuelva la posición del robot.
+El Pioneer 3-DX explora la escena con el controlador de a2/controller.py y
+construye un mapa de ocupación con el lidar Hokuyo. La pose se estima solo
+con los encoders de las ruedas.
 
 Uso, desde la raíz del repo y con scenes/pioneer-lidar-hokuyo.ttt abierta
 en CoppeliaSim:
@@ -14,9 +11,9 @@ en CoppeliaSim:
     python scripts/a2_mapping.py --max-time 400 --name prueba1
 
 Termina al cerrar una vuelta a una pared interior y otra al contorno
-exterior, en cualquier orden (--stop-after-loops, por defecto; decisión del
-usuario, 19/12), por --max-time, al parar la simulación desde CoppeliaSim o
-con Ctrl+C. Los resultados se guardan en maps/<nombre>/ (ver a2/run_recorder.py).
+exterior, en cualquier orden (--stop-after-loops), al llegar a --max-time,
+al parar la simulación desde CoppeliaSim o con Ctrl+C. Los resultados (mapa,
+capturas, map.json y datos en bruto) se guardan en maps/<nombre>/.
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -39,7 +36,7 @@ from a2.scan_matching import MapMatcher
 
 def parse_args(args=None):
     p = argparse.ArgumentParser(
-        description='Mapa de ocupación con el controlador de la A1 (práctica A2).')
+        description='Exploración y mapa de ocupación con el lidar Hokuyo.')
     p.add_argument('--res', type=float, default=params.MAP_RESOLUTION,
                    help='lado de la celda del mapa (m)')
     p.add_argument('--size', type=float, default=params.MAP_SIZE,
@@ -49,11 +46,11 @@ def parse_args(args=None):
     p.add_argument('--l-free', type=float, default=params.L_FREE,
                    help='log-odds que se suma a cada celda atravesada (< 0)')
     p.add_argument('--lidar-order', choices=BEAM_ORDERS, default='ccw',
-                   help='orden de los haces del Hokuyo (ver la calibración)')
+                   help='orden de los haces del Hokuyo en el barrido')
     p.add_argument('--correct', action=argparse.BooleanOptionalAction,
                    default=True,
                    help='corregir la deriva de la odometría con scan matching '
-                        '+ EKF (fase 3); --no-correct: odometría pura')
+                        '+ EKF; --no-correct: odometría pura')
     p.add_argument('--match-min-gain', type=float, default=params.MATCH_MIN_GAIN,
                    help='corregir solo si el scan matching mejora la puntuación '
                         'de la odometría en más de esta fracción (0 = siempre)')
@@ -65,7 +62,7 @@ def parse_args(args=None):
                         'liberan el rayo hasta este margen (m) antes del impacto')
     p.add_argument('--hit-margin', type=float, default=params.HIT_FREE_MARGIN,
                    help='el rayo de un impacto cercano libera hasta este '
-                        'margen (m) antes del impacto (grosor α/2 de Thrun)')
+                        'margen (m) antes del impacto')
     p.add_argument('--far-keep-occupied', action=argparse.BooleanOptionalAction,
                    default=params.FAR_HIT_KEEP_OCCUPIED,
                    help='los rayos de los impactos lejanos no rebajan las '
@@ -77,8 +74,8 @@ def parse_args(args=None):
     p.add_argument('--loop-closure', action=argparse.BooleanOptionalAction,
                    default=True,
                    help='cambiar de pared al volver al punto donde se empezó a '
-                        'seguirla (mejora 5); --no-loop-closure: criterio '
-                        'anterior, al acumular --wall-loop-turn grados')
+                        'seguirla; --no-loop-closure: al acumular '
+                        '--wall-loop-turn grados de giro')
     p.add_argument('--wall-loop-turn', type=float,
                    default=round(math.degrees(params.WALL_LOOP_TURN), 1),
                    help='con --no-loop-closure: giro acumulado (grados) que '
@@ -88,9 +85,8 @@ def parse_args(args=None):
                    help='terminar al cerrar una vuelta a una pared interior y '
                         'otra al contorno exterior (en cualquier orden)')
     p.add_argument('--speed-scale', type=float, default=params.SPEED_SCALE,
-                   help='factor de velocidad: el mismo controlador a cámara '
-                        'rápida (velocidades ×k, aceleraciones ×k², tiempos '
-                        '÷k), para ver si el mapa sigue siendo fiable')
+                   help='factor de velocidad k: el mismo controlador a cámara '
+                        'rápida (velocidades ×k, aceleraciones ×k², tiempos ÷k)')
     p.add_argument('--max-time', type=float, default=600.0,
                    help='tiempo máximo de simulación (s)')
     p.add_argument('--snapshot', type=float, default=30.0,
@@ -102,9 +98,8 @@ def parse_args(args=None):
     p.add_argument('--render', action=argparse.BooleanOptionalAction,
                    default=True,
                    help='--no-render: no dibujar la escena en CoppeliaSim '
-                        'durante la simulación (el lidar sigue funcionando). '
-                        'Reduce mucho la carga: en un portátil, 15 min con la '
-                        'vista 3D lo apagaron por temperatura (19/12)')
+                        'durante la simulación, lo que reduce mucho la carga '
+                        '(el lidar sigue funcionando)')
     p.add_argument('--seed', type=int, default=None,
                    help='semilla del azar del controlador (vagar en AVANZAR)')
     return p.parse_args(args)
@@ -137,9 +132,8 @@ def main(args=None):
                             speed_scale=a.speed_scale)
     raw_log = RawLog() if a.raw_log else None
 
-    # Ctrl+C solo activa una bandera que el bucle mira entre pasos. Si
-    # interrumpiera una llamada ZMQ a medias, el socket quedaría inservible:
-    # no se podría parar el robot ni la simulación. Un segundo Ctrl+C aborta.
+    # Ctrl+C solo activa una bandera, que el bucle mira entre pasos: termina
+    # y guarda el mapa. Un segundo Ctrl+C aborta.
     stop_requested = False
 
     def on_ctrl_c(signum, frame):
@@ -170,8 +164,8 @@ def main(args=None):
             if raw_log:
                 raw_log.step(t, *encoders)
             # El lidar solo se lee cuando el mapa pide un barrido (tras
-            # moverse 5 cm o girar 3°): leerlo en cada paso es caro. Con
-            # --correct, add_scan corrige antes la pose de la odometría.
+            # moverse 5 cm o girar 3°). Con --correct, add_scan corrige antes
+            # la pose de la odometría.
             if mapper.needs_scan(pose):
                 ranges = read_lidar(robot)
                 if raw_log:
@@ -193,8 +187,8 @@ def main(args=None):
         end_reason = 'abortado (Ctrl+C dos veces)'
     finally:
         signal.signal(signal.SIGINT, previous_handler)
-        # Primero el mapa, que no depende de la conexión con el simulador:
-        # si el socket ha fallado, al menos se guarda.
+        # Primero el mapa, que se guarda aunque falle la conexión con el
+        # simulador.
         recorder.save(grid, odometry, controller, end_reason, vars(a),
                       matcher.stats if matcher else None)
         if raw_log:

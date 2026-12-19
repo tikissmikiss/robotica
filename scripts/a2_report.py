@@ -1,7 +1,7 @@
 '''
 a2_report.py
 
-Genera el material de resultados de la memoria a partir de las ejecuciones
+Genera tablas y figuras de resultados a partir de las ejecuciones
 guardadas por scripts/a2_mapping.py (una carpeta con map.json por ejecución):
 
   tabla_resultados.md, .csv  parámetros y métricas de cada ejecución
@@ -10,11 +10,11 @@ guardadas por scripts/a2_mapping.py (una carpeta con map.json por ejecución):
 
 Uso (desde la raíz del repo):
     python scripts/a2_report.py                 # lee maps/, escribe maps/report/
-    python scripts/a2_report.py --runs maps/prueba1 maps/prueba2_corr \
-        --out docs/evidencias/fase3_correccion   # comparar solo algunas
+    python scripts/a2_report.py --runs maps/<ejecución1> maps/<ejecución2> \\
+        --out docs/evidencias/<tema>             # comparar solo algunas
     python scripts/a2_report.py --dir results   # pruebas del simulador falso
 
-Sin --runs se omiten maps/final, que es una copia de otra ejecución, y las
+Sin --runs se omiten las copias de otra ejecución (como maps/final) y las
 reproducciones de scripts/a2_replay.py.
 
 Requiere matplotlib: pip install -e ".[report]"
@@ -53,24 +53,19 @@ def time_to_fraction(coverage, fraction):
     return None
 
 
-# Columnas de la tabla: (título, cómo obtener el valor del map.json de una
-# ejecución).
+# Columnas de la tabla: (título, función que obtiene el valor del map.json).
 COLUMNS = [
     ('Ejecución', lambda run: run['name']),
-    # Las ejecuciones anteriores a la mejora 5 no guardan 'wall_loops', y
-    # las anteriores a la fase 3 no tienen el parámetro 'correct'.
     ('Mejoras', lambda run: '1–5' if 'wall_loops' in run else '1–4'),
     ('Corrección', lambda run: 'sí' if run['params'].get('correct') else 'no'),
     ('Semilla', lambda run: run['params'].get('seed')),
     ('Celda (m)', lambda run: run['params']['res']),
     ('l_occ', lambda run: run['params']['l_occ']),
     ('l_free', lambda run: run['params']['l_free']),
-    # Alcance máximo de los impactos que marcan ocupado; las ejecuciones
-    # anteriores al 19/12 no tenían límite.
+    # Alcance máximo de los impactos que marcan ocupado (∞ si no se guardó).
     ('Alcance ocupado (m)', lambda run: str(
         run['params'].get('occ_max_range', float('inf'))).replace('inf', '∞')),
-    # Las reconstrucciones de scripts/a2_replay.py usan los datos de otra
-    # ejecución, con el mismo recorrido.
+    # Ejecución de la que vienen los datos (reproducciones de a2_replay.py).
     ('Datos de', lambda run: os.path.basename(run.get('replayed_from', ''))
      or 'propios'),
     ('Orden lidar', lambda run: run['params']['lidar_order']),
@@ -82,8 +77,8 @@ COLUMNS = [
     ('Cambios de pared (int./ext.)', lambda run: (
         '{interior}/{exterior}'.format(**run['wall_loops'])
         if 'wall_loops' in run else None)),
-    # Criterio de vuelta completa (mejora 5): cierre por posición (desde el
-    # 19/12) o umbral de giro acumulado (antes; 360° salvo que se indique).
+    # Criterio de vuelta completa: cierre por posición o umbral de giro
+    # acumulado (360° si no se indica).
     ('Vuelta completa', lambda run: 'cierre' if run['params'].get('loop_closure')
      else f"{run['params'].get('wall_loop_turn', 360):g}°"
      if 'wall_loops' in run else None),
@@ -197,8 +192,8 @@ def main():
         os.path.join(args.dir, '*')) if os.path.isdir(path))
     runs = load_runs(folders)
     if not args.runs:
-        # maps/final es una copia de otra ejecución, y las reproducciones de
-        # a2_replay.py reutilizan los datos de otra: no repetirlas.
+        # Omitir las copias de otra ejecución (maps/final) y las
+        # reproducciones de a2_replay.py.
         runs = [run for run in runs
                 if 'copied_from' not in run and 'replayed_from' not in run]
     if not runs:

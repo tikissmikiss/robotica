@@ -1,27 +1,24 @@
 '''
 a2_calibrate_lidar.py
 
-Comprobación del lidar Hokuyo de la escena abierta (docs/PLAN_A2.md, sec. 0.3):
+Comprobación del lidar Hokuyo de la escena abierta en CoppeliaSim:
 
-1. Lista los objetos que cuelgan del lidar y el FOV de sus sensores de
-   visión (se esperan dos de ~120°).
+1. Lista los objetos bajo el lidar y el FOV de sus sensores de visión
+   (se esperan dos de ~120°).
 2. Comprueba que lidarData tiene 684 distancias.
-3. Comprobación concluyente del orden y el ángulo de cada haz: lee los
-   paquetes de los dos sensores de visión (x, y, z y distancia de cada haz
-   en el marco del sensor), los pasa al marco del lidar con la montura fija
-   de cada sensor y compara la dirección de cada haz con beam_angles() de
-   a2/lidar.py para cada orden posible. No depende de dónde esté el robot.
-4. Comprobación secundaria: para cada orden, compara la distancia del lidar
-   a +90° (izquierda), -90° (derecha) y 0° (frente) con los sónares 0, 7 y
-   3/4. Solo es concluyente con una pared a menos de 1 m de un lado (los
-   sónares no ven más lejos) y la altura de sónar y lidar es distinta.
+3. Orden y ángulo de cada haz (comprobación concluyente): pasa los haces de
+   los paquetes de los dos sensores de visión (x, y, z y distancia, en el
+   marco del sensor) al marco del lidar con la montura fija de cada sensor
+   y compara su dirección con beam_angles() de a2/lidar.py para cada orden
+   posible. No depende de dónde esté el robot.
+4. Comprobación secundaria (solo con una pared a menos de 1 m de un lado;
+   sónar y lidar están a distinta altura): para cada orden, compara la
+   distancia del lidar a +90° (izquierda), -90° (derecha) y 0° (frente)
+   con los sónares 0, 7 y 3/4.
 5. Precisión de los impactos sobre la pared recta con más impactos, según
    la distancia y el ángulo de incidencia.
 
 El orden correcto se pasa a a2_mapping.py con --lidar-order.
-
-No usa la pose del robot: solo la posición de cada sensor de visión
-respecto al lidar, que es fija (la montura del sensor).
 
 Uso: python scripts/a2_calibrate_lidar.py
 
@@ -41,9 +38,8 @@ EXPECTED_BEAMS = 684
 
 
 def find_vision_sensors(sim, lidar):
-    '''Imprimir los objetos bajo el lidar y devolver sus sensores de visión,
-    ordenados por nombre (sensor1, sensor2: el orden en que el script de la
-    escena concatena sus datos).'''
+    '''Imprimir los objetos bajo el lidar y devolver sus sensores de visión
+    ordenados por nombre (sensor1, sensor2: el orden de los datos de la escena).'''
     print('*** objetos bajo el lidar:')
     sensors = []
     for handle in sim.getObjectsInTree(lidar):
@@ -76,14 +72,14 @@ def packet_beams(sim, lidar, sensors):
     '''Ángulo (rad, marco del lidar) y distancia de cada haz, leídos de los
     paquetes de los sensores de visión, en el orden sensor1 + sensor2.
 
-    El filtro de la escena deja en el segundo paquete auxiliar:
-    [ancho, alto, x0, y0, z0, d0, x1, ...] en el marco del sensor.'''
+    Segundo paquete auxiliar de cada sensor (marco del sensor):
+    [ancho, alto, x0, y0, z0, d0, x1, ...].'''
     angles, distances = [], []
     for sensor in sensors:
         packet = sim.readVisionSensor(sensor)[2]
         n = int(packet[0]) * int(packet[1])
         beams = np.asarray(packet[2:2 + 4 * n], dtype=float).reshape(n, 4)
-        # Montura fija del sensor respecto al lidar (no es la pose del robot).
+        # Montura fija del sensor respecto al lidar.
         mount = np.asarray(sim.getObjectMatrix(sensor, lidar),
                            dtype=float).reshape(3, 4)
         direction = beams[:, :3] @ mount[:, :3].T
@@ -138,8 +134,7 @@ def check_with_sonars(ranges, sonar):
 def check_wall_accuracy(ranges):
     '''Precisión de los impactos sobre la pared recta con más impactos
     (RANSAC + mínimos cuadrados): desviación respecto a la recta según la
-    distancia y el ángulo de incidencia. Sirvió para descartar que las
-    paredes dobles vinieran del lidar (docs/PLAN_A2.md, D7).'''
+    distancia y el ángulo de incidencia.'''
     points, hit = hokuyo_to_points(ranges)
     points = points[hit]
     rng = np.random.default_rng(0)
@@ -160,8 +155,6 @@ def check_wall_accuracy(ranges):
     incidence = np.degrees(np.arcsin(np.clip(points @ normal / distance, 0, 1)))
     print(f'*** precisión sobre la pared recta más cercana ({mean @ normal:.2f} m; '
           f'{near.sum()} impactos; + = detrás de la pared):')
-    # Percentil 90 y no máximo: cerca de una esquina entran en la franja
-    # de ±0.4 m algunos impactos de la pared perpendicular.
     print('  distancia (m)  impactos  incidencia (°)  desviación media / p90 de |desv.| (cm)')
     for lo, hi in ((0, 1.5), (1.5, 2.5), (2.5, 3.5), (3.5, 5.0)):
         sel = near & (distance >= lo) & (distance < hi)

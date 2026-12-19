@@ -6,25 +6,23 @@ sus datos en bruto (raw_log.npz: encoders de cada paso y barridos del
 lidar), con los parámetros del mapa y de la corrección que se quieran. No
 necesita CoppeliaSim.
 
-Repite exactamente el mismo cálculo que el bucle de a2_mapping.py
-(odometría, scan matching + EKF y log-odds) y en el mismo orden. Sirve para
-comparar parámetros sobre los mismos datos, sin que cambie el recorrido;
-con los parámetros de la ejecución original reproduce su mapa idéntico
-(se comprueba al terminar). El controlador no se repite: los barridos se
-integran en los mismos pasos que en la ejecución original.
+Repite el cálculo del bucle de a2_mapping.py (odometría, scan matching +
+EKF y log-odds) en el mismo orden, integrando los barridos en los mismos
+pasos que la ejecución original (el controlador no se repite). Sirve para
+comparar parámetros sobre el mismo recorrido. Con los parámetros
+originales reproduce el mapa idéntico (se comprueba al terminar).
 
 Los parámetros que no se pasan se toman del map.json original. Los
 resultados se guardan como los de a2_mapping.py, en maps/<nombre>/, y su
-map.json indica de qué ejecución vienen ('replayed_from'). Además se guarda
-scan_poses.npz: la pose con la que se integró cada barrido, para saber qué
-barridos marcaron cada celda (scripts/a2_evaluate.py --sources).
+map.json indica de qué ejecución vienen ('replayed_from'). Además guarda
+scan_poses.npz, con la pose con la que se integró cada barrido (lo usa
+scripts/a2_evaluate.py).
 
-También cuenta las celdas borradas: las que estaban ocupadas y dejan de
-estarlo tras integrar un barrido ('erased' en map.json: veces y celdas
-distintas). Mide el borrado de paredes que se veía en vivo (D8). Cada
-borrado se atribuye al primer tipo de rayo que atraviesa la celda (impacto
+Cuenta las celdas borradas, las ocupadas que dejan de estarlo tras integrar
+un barrido ('erased' en map.json: veces y celdas distintas), y atribuye
+cada borrado al primer tipo de rayo que atraviesa la celda (impacto
 cercano, haz sin impacto, impacto lejano), con la distancia de la celda al
-extremo del haz: si está a menos de 10 cm, es la celda de la superficie.
+extremo del haz: a menos de 10 cm, es la celda de la superficie.
 
 Uso:
     python scripts/a2_replay.py maps/b1_alcance3 --name b1_alcance_inf \\
@@ -49,8 +47,8 @@ from a2.lidar import hokuyo_to_points
 from a2.run_recorder import RunRecorder
 from a2.scan_matching import MapMatcher
 
-# Parámetros que se pueden cambiar en la repetición (los mismos nombres que
-# en a2_mapping.py) y su valor para las ejecuciones que no los guardaban.
+# Parámetros que se pueden cambiar (mismos nombres que en a2_mapping.py) y
+# su valor si el map.json original no los tiene.
 OVERRIDABLE = {'res': None, 'size': None, 'l_occ': None, 'l_free': None,
                'lidar_order': None, 'correct': None, 'match_min_gain': 0.0,
                'occ_max_range': math.inf, 'far_margin': 0.0,
@@ -136,8 +134,7 @@ def main(args=None):
                          params['occ_max_range'], params['far_margin'],
                          params['far_keep_occupied'], params['hit_margin'])
     recorder = RunRecorder(os.path.join(a.out, a.name), a.snapshot, a.show)
-    # Sustituto del controlador para RunRecorder: sus datos son los de la
-    # ejecución original, porque el recorrido es el mismo.
+    # Sustituto del controlador para RunRecorder (datos de la ejecución original).
     controller = SimpleNamespace(label='repetición',
                                  loops=source.get('wall_loops'),
                                  transitions=source.get('transitions', []))

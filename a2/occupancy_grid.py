@@ -1,14 +1,13 @@
 '''
 occupancy_grid.py
 
-Mapa de ocupación probabilístico con representación log-odds
-(decisión D3 de docs/PLAN_A2.md).
+Mapa de ocupación probabilístico con representación log-odds.
 
 - Cada celda guarda l = log(p / (1 - p)). l = 0 es p = 0.5 (desconocido).
 - Actualización bayesiana en log-odds: l <- l + l_inv.
-- Regla por haz de Cartographer (impactos y fallos): la celda del impacto
-  se marca ocupada y las atravesadas entre el sensor y el impacto, libres.
-- Recorte a [L_MIN, L_MAX] para no saturar (p_min/p_max de Cartographer).
+- Por cada haz, la celda del impacto se marca ocupada y las atravesadas
+  entre el sensor y el impacto, libres.
+- Cada celda se recorta a [L_MIN, L_MAX].
 
 Indexado: L[iy, ix]. La celda (0, 0) tiene su esquina inferior izquierda en
 `origin`. Coordenadas del mapa = pose inicial del robot.
@@ -59,11 +58,10 @@ class OccupancyGrid:
         pose    (x, y, theta) del sensor en el marco del mapa
         points  Nx2, extremo de cada haz en el marco del sensor
         hit     N bool, True si el haz terminó en un obstáculo
-        weak    N bool o None: haces poco fiables (impactos lejanos, ver
-                LidarMapper) que liberan su rayo pero no pueden rebajar
-                una celda que ya está ocupada
+        weak    N bool o None: haces (impactos lejanos) que liberan su rayo
+                pero no rebajan las celdas que ya están ocupadas
         free_points  Nx2 o None: hasta dónde libera cada rayo, si no es
-                hasta su extremo (ver LidarMapper)
+                hasta su extremo
         '''
         if len(points) == 0:
             return
@@ -98,9 +96,8 @@ class OccupancyGrid:
         '''Celdas atravesadas por cada rayo desde la celda (sx, sy) hasta
         la celda (end_x[i], end_y[i]), sin incluir la final.
 
-        DDA entero: un paso por celda a lo largo del eje mayor del rayo
-        (las mismas celdas que Bresenham), calculado para todos los rayos a
-        la vez con numpy.
+        DDA entero: un paso por celda a lo largo del eje mayor del rayo,
+        calculado para todos los rayos a la vez con numpy.
         '''
         dx, dy = end_x - sx, end_y - sy
         steps = np.maximum(np.abs(dx), np.abs(dy))       # celdas por rayo

@@ -1,42 +1,36 @@
 '''
 a2_evaluate.py
 
-Evaluación de los mapas frente a la escena real, para la memoria. Es un
-análisis posterior sobre los ficheros guardados: no se ejecuta durante la
-simulación, no lee la pose del robot y tampoco usa la pose inicial de la
-escena.
+Evaluación de los mapas frente a la escena real. Es un análisis posterior
+sobre los ficheros guardados: no se ejecuta durante la simulación.
 
 1. Verdad del terreno: la vista cenital de la escena
    (docs/evidencias/escena_cenital.png, de scripts/a2_scene_topview.py:
    1 px = 1 cm, centrada en el origen del mundo). Obstáculo = paredes
    (blanco puro) y objetos (color saturado u oscuro); el resto es suelo.
 2. Registro: transformación rígida mapa -> mundo que maximiza la media de
-   exp(-D²/2σ²) en las celdas ocupadas del mapa, con D la distancia al
-   obstáculo real más cercano (el mismo likelihood field que el scan
-   matching, a2/scan_matching.py). Se buscan las 4 orientaciones que
-   alinean la dirección dominante de las paredes del mapa con los ejes de
-   la escena, en una rejilla gruesa y después fina.
+   exp(-D²/2σ²) en las celdas ocupadas, con D la distancia al obstáculo
+   real más cercano. Busca en las 4 orientaciones que alinean la dirección
+   dominante de las paredes del mapa con los ejes de la escena, en una
+   rejilla gruesa y después fina.
 3. Métricas, con el mapa registrado:
-   - precisión: % de celdas ocupadas a menos de 7.5 cm de un obstáculo real
-     (1.5 celdas de 5 cm);
-   - celdas fantasma: % de celdas ocupadas a más de 10 cm (paredes dobles,
-     copias desplazadas del mapa);
+   - precisión: % de celdas ocupadas a menos de 7.5 cm de un obstáculo real;
+   - celdas fantasma: % de celdas ocupadas a más de 10 cm;
    - cobertura de paredes: % de los píxeles de pared real con una celda
      ocupada a menos de 7.5 cm.
-   Y una figura por mapa (evaluacion_<nombre>.png): paredes y objetos reales
-   en gris; celdas ocupadas en verde si caen sobre un obstáculo real y en
-   rojo si son fantasma.
-4. Origen de las celdas fantasma, si la carpeta tiene scan_poses.npz (de
-   scripts/a2_replay.py): con los barridos en bruto y la pose con la que se
-   integró cada uno, qué impactos cayeron en celdas fantasma, a qué
-   distancia y en qué momento (origen_<nombre>.md). En la figura se dibuja
-   la trayectoria, en magenta donde los barridos marcaron celdas fantasma.
-   Sin scan_poses.npz se dibuja la trayectoria de map.npz, de azul (inicio)
+   Figura por mapa (evaluacion_<nombre>.png): obstáculos reales en gris;
+   celdas ocupadas en verde si caen sobre un obstáculo real y en rojo si
+   son fantasma.
+4. Si la carpeta tiene scan_poses.npz (de scripts/a2_replay.py): qué
+   impactos de los barridos en bruto cayeron en celdas fantasma, a qué
+   distancia y en qué momento (origen_<nombre>.md); la figura dibuja la
+   trayectoria, en magenta donde los barridos marcaron celdas fantasma.
+   Sin scan_poses.npz dibuja la trayectoria de map.npz, de azul (inicio)
    a rojo (final).
 
-También genera, con --evolution, la evolución de un mapa por diferencias
-entre capturas (snapshots/): negro lo que ya había en la primera captura y
-un color por cada intervalo siguiente.
+Con --evolution genera la evolución de un mapa entre capturas
+(snapshots/): negro lo que ya había en la primera y un color por cada
+intervalo siguiente.
 
 Uso:
     python scripts/a2_evaluate.py maps/prueba4_alterna maps/a5_nocorr \\
@@ -169,7 +163,8 @@ def phantom_sources(folder, phantom, origin, res):
 
 
 def dominant_angle(points, res):
-    '''Dirección dominante de las paredes del mapa (rad), por Hough.'''
+    '''Dirección dominante de las paredes del mapa (rad), con la transformada
+    de Hough.'''
     cells = np.rint((points - points.min(axis=0)) / res).astype(int)
     image = np.zeros(cells.max(axis=0)[::-1] + 1, np.uint8)
     image[cells[:, 1], cells[:, 0]] = 255
@@ -194,8 +189,7 @@ def register(points, res, field):
         for dth in np.radians(np.arange(-3, 3.01, 0.5)):
             theta = base + k * math.pi / 2 + dth
             c, s = math.cos(theta), math.sin(theta)
-            # Trasladar para que el centro de las celdas caiga cerca del
-            # centro de la escena y buscar alrededor.
+            # Llevar el centro de las celdas al de la escena y buscar alrededor.
             rx, ry = c * center[0] - s * center[1], s * center[0] + c * center[1]
             for tx in np.arange(-0.6, 0.61, 0.1):
                 for ty in np.arange(-0.6, 0.61, 0.1):
@@ -238,8 +232,7 @@ def evaluate(folder, obstacles, walls, out):
         'wall_coverage_pct': round(100 * float(near_map[walls].mean()), 1),
         'registration': [round(pose[0], 3), round(pose[1], 3),
                          round(math.degrees(pose[2]), 2)],
-        # Veces que una celda ocupada dejó de estarlo (solo en las
-        # reproducciones de a2_replay.py).
+        # Veces que una celda ocupada dejó de estarlo (reproducciones de a2_replay.py).
         'erased_events': _run_info(folder).get('erased', {}).get('events'),
         'erased_by_ray': _run_info(folder).get('erased', {}).get('by_ray'),
     }
@@ -268,8 +261,7 @@ def evaluate(folder, obstacles, walls, out):
             f.write(f'# Origen de las celdas fantasma: {name}\n\n' + report)
         result['phantom_hits'] = int(per_scan.sum())
     else:
-        # Trayectoria estimada guardada en el mapa, coloreada por orden:
-        # azul al principio, rojo al final.
+        # Trayectoria de map.npz, de azul (inicio) a rojo (final).
         trajectory = data['trajectory']
         track = np.rint(to_scene_pixels(transform(trajectory[:, :2], pose))).astype(int)
         for k in range(1, len(track)):
@@ -290,7 +282,7 @@ COLORS = [(0, 0, 255), (255, 0, 0), (0, 160, 0), (0, 140, 255)]
 
 def evolution(folder, times, out):
     '''Negro: ocupado en la primera captura; color i: nuevo en el intervalo i.
-    Las capturas se recortan distinto, así que se alinean con la última.'''
+    Cada captura se alinea con la última.'''
     shots = [cv2.imread(os.path.join(folder, 'snapshots', f't{t:04d}.png'))
              for t in times]
     black = [shot.max(axis=2) < 60 for shot in shots]

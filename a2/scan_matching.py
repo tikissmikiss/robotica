@@ -1,24 +1,21 @@
 '''
 scan_matching.py
 
-Corrección de la deriva de la odometría, fase 3 (docs/PLAN_A2.md, D7 y 0.5):
-alinear cada barrido del lidar con el mapa construido hasta ese momento,
-antes de integrarlo.
+Corrección de la deriva de la odometría: cada barrido del lidar se alinea
+con el mapa construido hasta ese momento, antes de integrarlo.
 
-Es el scan matching de Cartographer (Hess et al., 2016),
-    argmin_ξ Σ_k (1 - S(T_ξ h_k))²,
-resuelto con una búsqueda correlativa en dos niveles (Olson, ICRA 2009):
-se prueban todas las poses de una rejilla pequeña alrededor de la odometría
-(± 10 cm en pasos de 2.5 cm, ± 3° en pasos de 0.5°) y después, alrededor de
-la mejor, otra rejilla más fina (± medio paso grueso, en pasos de 0.5 cm y
-0.1°).
+Busca la pose ξ que minimiza
+    Σ_k (1 - S(T_ξ h_k))²,
+con h_k los extremos de los haces con impacto y T_ξ su paso al marco del
+mapa con la pose ξ. La búsqueda es correlativa, en dos niveles: se prueban
+todas las poses de una rejilla pequeña alrededor de la odometría (± 10 cm en
+pasos de 2.5 cm, ± 3° en pasos de 0.5°) y después, alrededor de la mejor,
+otra rejilla más fina (± medio paso grueso, en pasos de 0.5 cm y 0.1°).
 
-La puntuación S es el *likelihood field* de Thrun et al., Probabilistic
-Robotics, §6.4: para el extremo de cada haz con impacto,
+La puntuación S de cada extremo es un likelihood field,
     S = exp(-D² / 2σ²),
 con D la distancia (m) a la celda ocupada más cercana del mapa
-(cv2.distanceTransform), interpolada bilinealmente entre celdas para que la
-puntuación varíe de forma continua con la pose.
+(cv2.distanceTransform), interpolada bilinealmente entre celdas.
 
 La pose obtenida es la medida z del EKF de a2/odometry.py.
 
@@ -51,7 +48,7 @@ def _pose_grid(xy_span, xy_step, th_span, th_step):
 
 COARSE_GRID = _pose_grid(MATCH_XY_SPAN, MATCH_XY_STEP,
                          MATCH_TH_SPAN, MATCH_TH_STEP)
-# El óptimo está a menos de medio paso grueso del mejor candidato grueso.
+# Nivel fino: ± medio paso grueso alrededor del mejor candidato grueso.
 FINE_GRID = _pose_grid(MATCH_XY_STEP / 2, MATCH_FINE_XY_STEP,
                        MATCH_TH_STEP / 2, MATCH_FINE_TH_STEP)
 
@@ -61,22 +58,17 @@ class MapMatcher:
 
     match() devuelve la pose corregida, o None si no hay con qué alinear o
     el encaje no es fiable:
-    - el mapa aún tiene pocas celdas ocupadas (primeros segundos) o el
-      barrido tiene pocos impactos;
-    - la puntuación de la mejor pose es menor que MATCH_MIN_SCORE: la
-      mayoría de los impactos no caen cerca de ninguna pared conocida (zona
-      nueva u obstáculo movido), así que el encaje no significa nada.
+    - el mapa aún tiene pocas celdas ocupadas o el barrido tiene pocos
+      impactos;
+    - la puntuación de la mejor pose es menor que MATCH_MIN_SCORE.
 
-    Con min_gain = 0 (por defecto) se corrige en cada barrido aunque la
-    mejora sea pequeña. Si solo se corrige cuando la puntuación mejora la
-    de la odometría en más de min_gain (la guía 0.5 proponía un 5-10 %), el
-    error pequeño de cada barrido se acumula sin corregir y el mapa se va
-    deformando (maps/a5_gain5; docs/PLAN_A2.md, 0.5).
+    Con min_gain = 0 (por defecto) corrige en cada barrido; con min_gain > 0,
+    solo si la puntuación mejora la de la odometría en más de esa fracción.
     '''
 
     def __init__(self, min_gain=MATCH_MIN_GAIN):
         self.min_gain = min_gain
-        # Estadísticas para map.json (memoria).
+        # Estadísticas que se guardan en map.json.
         self.stats = {'calls': 0, 'corrected': 0, 'low_score': 0, 'no_gain': 0,
                       'not_enough_data': 0, 'sum_dxy_m': 0.0,
                       'sum_dth_rad': 0.0, 'max_dxy_m': 0.0, 'max_dth_rad': 0.0}
@@ -124,16 +116,14 @@ class MapMatcher:
     @staticmethod
     def _likelihood_field(grid, occupied):
         '''S = exp(-D²/2σ²) en cada celda, con D la distancia (m) a la celda
-        ocupada más cercana. Se recalcula en cada llamada: con el mapa de
-        600 x 600 celdas cuesta unos pocos milisegundos.'''
+        ocupada más cercana. Se recalcula en cada llamada.'''
         distance = cv2.distanceTransform((~occupied).astype(np.uint8),
                                          cv2.DIST_L2, 5) * grid.res
         return np.exp(-distance ** 2 / (2 * MATCH_SIGMA ** 2)).astype(np.float32)
 
     @staticmethod
     def _subsample(points):
-        '''Como mucho MATCH_MAX_POINTS impactos, repartidos por el barrido:
-        bastan para alinear y la búsqueda cuesta proporcional a su número.'''
+        '''Como mucho MATCH_MAX_POINTS impactos, repartidos por el barrido.'''
         if len(points) > MATCH_MAX_POINTS:
             keep = np.linspace(0, len(points) - 1, MATCH_MAX_POINTS).astype(int)
             points = points[keep]
@@ -145,8 +135,8 @@ class MapMatcher:
 
         Los extremos de los haces se pasan a coordenadas continuas de celda
         (centro de la celda (i, j) en (i, j)) y S se interpola bilinealmente
-        entre las cuatro celdas vecinas. Fuera del mapa, S = 0.
-        Todo en float32: es la mitad de memoria y bastante más rápido.'''
+        entre las cuatro celdas vecinas. Fuera del mapa, S = 0. Se calcula
+        en float32.'''
         inv_res = np.float32(1.0 / grid.res)
         origin = grid.origin.astype(np.float32)
         x = (poses[:, 0:1] - origin[0]) * inv_res - np.float32(0.5)

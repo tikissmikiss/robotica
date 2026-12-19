@@ -8,10 +8,6 @@ robot.get_lidar() devuelve 684 distancias: dos sensores de 342 haces,
 centrados en -60° y +60° (240° en total). Los haces que no chocan con nada
 valen ~LIDAR_MAX_RANGE y solo aportan espacio libre.
 
-Solo se usa el Hokuyo (decisión D0 de docs/PLAN_A2.md). El orden y el
-ángulo de los haces se verificaron con scripts/a2_calibrate_lidar.py
-(ver beam_angles).
-
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
 '''
@@ -36,12 +32,9 @@ def beam_angles(n, order='ccw'):
     Dos bloques de n/2 haces, uno por sensor de visión, cada uno con la mitad
     del FOV y los extremos incluidos: sensor1 cubre [-120°, 0°] y sensor2
     [0°, +120°], en pasos de 120°/341, y el haz de 0° aparece dos veces.
-    Verificado en CoppeliaSim con scripts/a2_calibrate_lidar.py el 19/12
-    (docs/PLAN_A2.md, 0.3 paso 2): error 0.000° con 'ccw'. El modelo de
-    haces equiespaciados en 240° tenía hasta 0.175° de error.
 
     order:
-      'ccw'             de derecha (-120°) a izquierda (+120°); el real
+      'ccw'             de derecha (-120°) a izquierda (+120°); el de la escena
       'cw'              de izquierda a derecha
       'halves-swapped'  primero el sensor izquierdo y luego el derecho,
                         cada uno de derecha a izquierda
@@ -83,27 +76,17 @@ class LidarMapper:
     '''Integra los barridos del Hokuyo en el mapa de ocupación.
 
     Solo se integra un barrido cuando el robot se ha movido SCAN_MIN_MOVE o
-    girado SCAN_MIN_TURN desde el anterior: con el robot parado, repetir el
-    mismo barrido no aporta información y cuesta cálculo.
+    girado SCAN_MIN_TURN desde el anterior.
 
-    Con un `matcher` (fase 3, a2/scan_matching.py), antes de integrar el
-    barrido se alinea con el mapa y la pose se corrige con el EKF: así el
-    barrido se integra con la pose corregida y no deforma el mapa.
+    Con un `matcher` (a2/scan_matching.py), antes de integrar el barrido se
+    alinea con el mapa y la pose se corrige con el EKF; el barrido se integra
+    con la pose corregida.
 
     Solo los impactos a menos de `occ_max_range` marcan su celda como
-    ocupada. Los más lejanos solo liberan su rayo, y con dos protecciones
-    para no borrar las paredes ya marcadas de cerca (su +L_OCC ya no
-    compensa la resta del rayo):
-    - el rayo se corta `far_margin` antes del impacto;
-    - no rebaja ninguna celda que ya esté ocupada. Hace falta además del
-      margen: un rayo casi rasante va casi paralelo a la pared y atraviesa
-      celdas de ella mucho antes del impacto (con 5° de incidencia y 3 cm
-      de error de pose, hasta ~0.9 m antes). Cualquier error de rumbo desplaza el
-    impacto en proporción a la distancia, y una pared vista de lejos con un
-    rumbo algo equivocado quedaba escrita en el mapa para siempre; al pasar
-    después cerca, se dibujaba otra vez en su sitio (paredes dobles). El
-    scan matching sí usa todos los impactos: los lejanos son los que mejor
-    fijan el giro.
+    ocupada. Los más lejanos solo liberan su rayo, que se corta `far_margin`
+    antes del impacto y, con `far_keep_occupied`, no rebaja ninguna celda que
+    ya esté ocupada. El rayo de un impacto cercano libera hasta `hit_margin`
+    antes del impacto. El scan matching usa todos los impactos.
     '''
 
     def __init__(self, grid, beam_order='ccw', matcher=None,

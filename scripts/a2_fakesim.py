@@ -1,9 +1,9 @@
 '''
 a2_fakesim.py
 
-Simulador 2D FALSO para probar el código de la A2 sin CoppeliaSim.
-NO sustituye a las pruebas en CoppeliaSim ni sirve para la memoria: la
-física es simplificada (sin deslizamiento) y el mundo no es la escena real.
+Simulador 2D FALSO para probar scripts/a2_mapping.py sin CoppeliaSim. No
+sustituye a las pruebas en CoppeliaSim: física simplificada (sin
+deslizamiento) y un mundo distinto de la escena real.
 
 - Mundo de 12 x 8 m con 3 habitaciones, puertas y 4 obstáculos redondos.
 - Hokuyo (684 distancias, 240°, 5 m) y 16 sónares (1 m) por trazado de rayos.
@@ -16,14 +16,13 @@ Uso:
     python scripts/a2_fakesim.py [--show] [--max-time 300] [--seed 1]
 
 Los argumentos se pasan a a2_mapping.py; --seed fija además el ruido del
-lidar falso. --slip F (solo del simulador falso) hace que el encoder derecho
-cuente un F·100 % de más, para provocar deriva y probar la corrección
+lidar falso. --slip F (solo del simulador falso): el encoder derecho cuenta
+un F·100 % de más, para provocar deriva y probar la corrección
 (--correct/--no-correct). Al final imprime la pose real en el marco del
 mapa, para compararla con "final_pose" de map.json.
 
 Salida por defecto: <raíz del proyecto>/results/simulation_<AAAAMMDD_HHMMSS>/
-(se puede cambiar con --out y --name). results/ está en .gitignore: son
-pruebas de depuración, no resultados de la práctica.
+(se puede cambiar con --out y --name).
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -231,10 +230,8 @@ class FakeP3DX:
         self.world.w_right, self.world.w_left = w_r, w_l
 
     def get_sonar(self):
-        '''Cada sónar es un cono, como los sensores de proximidad de la
-        escena: la distancia mínima de SONAR_CONE_RAYS rayos repartidos en
-        ± SONAR_HALF_CONE. Con un solo rayo por sónar, la punta de un tabique
-        fino podía quedar entre dos sónares y el robot chocaba sin verla.'''
+        '''Cada sónar es un cono: la distancia mínima de SONAR_CONE_RAYS rayos
+        repartidos en ± SONAR_HALF_CONE.'''
         spread = np.linspace(-SONAR_HALF_CONE, SONAR_HALF_CONE, SONAR_CONE_RAYS)
         angles = (SONAR_ANGLES[:, None] + spread[None, :]).ravel()
         distances = self.world.raycast(angles, SONAR_RANGE, offset=SONAR_RING)
@@ -251,11 +248,9 @@ class FakeP3DX:
 
 def main(argv):
     argv = list(argv)
-    # --seed fija el azar del controlador (en a2_mapping.py) y también el
-    # ruido del lidar falso.
+    # --seed fija el azar del controlador (a2_mapping.py) y el ruido del lidar.
     seed = int(argv[argv.index('--seed') + 1]) if '--seed' in argv else None
-    # --slip es solo del simulador falso: se quita antes de pasar los
-    # argumentos a a2_mapping.py.
+    # --slip es solo del simulador falso: no se pasa a a2_mapping.py.
     slip = 0.0
     if '--slip' in argv:
         i = argv.index('--slip')
@@ -271,9 +266,8 @@ def main(argv):
     a2_mapping.P3DX = FakeP3DX
     a2_mapping.main(argv)
 
-    # Pose real final en el marco del mapa (la pose inicial), para comparar
-    # con la estimada ("final_pose" de map.json). Solo el simulador falso
-    # puede hacerlo: en CoppeliaSim no se lee la pose del robot.
+    # Pose real final en el marco del mapa (el de la pose inicial), para
+    # compararla con la estimada ("final_pose" de map.json).
     world = FakeCoppelia.world
     x, y, theta = world.sensor_pose
     x0, y0, theta0 = START_POSE

@@ -5,10 +5,9 @@ Estimación de la pose del robot solo con los encoders de las ruedas
 (modelo cinemático del robot diferencial). No usa ninguna función del
 simulador que devuelva la pose del robot.
 
-Para la fase 3 (corrección de la deriva, docs/PLAN_A2.md D7), la odometría
-es la predicción de un filtro de Kalman extendido (EKF): en cada lectura de
-los encoders se propaga también la covarianza de la pose, y correct() la
-corrige con la pose medida por el scan matching contra el mapa
+La odometría es la predicción de un filtro de Kalman extendido (EKF): en
+cada lectura de los encoders se propaga también la covarianza de la pose, y
+correct() la corrige con la pose medida por el scan matching contra el mapa
 (a2/scan_matching.py). Sin corrección, la pose es la de la odometría pura.
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado

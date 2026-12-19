@@ -12,7 +12,10 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
   - Todos los parámetros ajustables están en `a2/params.py`. El mapa de ficheros está en la sección 6 de `docs/PLAN_A2.md`.
   - **Sin planificación de caminos** (A*, fronteras con objetivo, seguimiento de caminos): es la tarea de la práctica A3 (D6 del plan).
   - El controlador está en `a2/controller.py`: la A1 sin cambios (`a1_wall_follow`) dentro de una máquina de estados (`Controller`). Las mejoras se añaden de una en una, probándolas con el simulador falso y anotándolas en D5 del plan.
-  - **Prima la legibilidad**: nombres descriptivos y comentarios que expliquen el porqué. `a2/controller.py` empieza con la tabla de estados y transiciones; mantenla al día.
+  - **Prima la legibilidad**: nombres descriptivos y documentación breve. `a2/controller.py` empieza con la tabla de estados y transiciones; mantenla al día.
+  - **Los comentarios, docstrings y textos de `--help` solo documentan el funcionamiento y el uso**: qué hace, entradas y salidas, unidades y cómo se ejecuta.
+    - Nada de decisiones de diseño, historia ni referencias (artículos, secciones del plan, carpetas de `maps/` o fechas): eso va en `docs/PLAN_A2.md`.
+    - El código va tal cual en el apéndice de la memoria (decisión del usuario, 20/12).
   - **Sin fragmentar de más**: un fichero por tema (no por clase o función), de unas 80–300 líneas. No crear ficheros de unas pocas decenas de líneas ni subpaquetes nuevos sin necesidad.
   - Script principal: `scripts/a2_mapping.py`.
   - Calibración del lidar: `scripts/a2_calibrate_lidar.py`.

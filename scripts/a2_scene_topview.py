@@ -2,12 +2,11 @@
 a2_scene_topview.py
 
 Vista cenital de la escena abierta en CoppeliaSim, para compararla con los
-mapas en la memoria (docs/PLAN_A2.md, 0.3 paso 6).
+mapas.
 
 Crea un sensor de visión ortográfico temporal a 10 m de altura mirando hacia
 abajo, arranca la simulación un paso para renderizarlo, guarda la imagen y
-borra el sensor (la escena guardada no cambia). No lee la pose del robot:
-es una foto de la escena, que no usa ningún algoritmo de la práctica.
+borra el sensor (la escena guardada no cambia).
 
 Imagen con x hacia la derecha e y hacia arriba (marco del mundo), centrada
 en el origen, de 11 x 5.6 m (la escena mide 10 x 5 m).

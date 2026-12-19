@@ -1,9 +1,9 @@
 '''
 controller.py
 
-Controlador del robot: el de la práctica A1, ampliado con mejoras para
-explorar (decisión D5 de docs/PLAN_A2.md). No planifica caminos: eso es
-de la práctica A3. Usa los sónares y el rumbo estimado por la odometría.
+Controlador del robot para explorar la escena: avanza hasta una pared, la
+sigue hasta darle una vuelta completa y busca otra. Usa los sónares y la
+pose estimada por la odometría.
 
   Estado            Qué hace                     Pasa a
   ----------------  ---------------------------  ------------------------------
@@ -14,8 +14,8 @@ de la práctica A3. Usa los sónares y el rumbo estimado por la odometría.
                                                    WALL_EXIT_CLEAR s tras cambiar
                                                    de pared); la pared se sigue
                                                    por el lado más cercano
-  SEGUIR_PARED      controlador de la A1 por ese CAMBIAR_DE_PARED al cerrar una
-                    lado (izquierda o derecha)     vuelta: alejarse WALL_LOOP_LEAVE
+  SEGUIR_PARED      sigue la pared por ese lado  CAMBIAR_DE_PARED al cerrar una
+                    (izquierda o derecha)          vuelta: alejarse WALL_LOOP_LEAVE
                                                    del punto de inicio y volver a
                                                    menos de WALL_LOOP_CLOSE, con un
                                                    giro acumulado de al menos
@@ -34,36 +34,6 @@ con --speed-scale, por el factor de velocidad (ver step()).
 Fin de la exploración: explored_both() se cumple al cerrar (volviendo al
 punto de inicio) una vuelta a una pared interior y otra al contorno
 exterior, en cualquier orden; scripts/a2_mapping.py termina entonces.
-
-Mejoras sobre la A1 (ver D5):
-  1. AVANZAR -> SEGUIR_PARED: sin pared a menos de 1 m a la izquierda, la
-     A1 gira en círculos sin avanzar.
-  2. Vagar en AVANZAR (esquema wander/noise): en vez de ir recto, pequeños
-     giros al azar; cada ejecución llega a una pared distinta.
-  3. Seguir la pared por el lado más cercano: la A1 solo sigue la pared
-     izquierda; con una pared a la derecha tendría que dar la vuelta.
-  4. Suavizar los giros y la velocidad (pendiente de la memoria de la A1):
-     la A1 salta de golpe de avanzar (1.0, 1.0) a girar casi parado
-     (-0.8, +0.3). Los saltos hacen patinar las ruedas y la odometría
-     deriva; se limitan las aceleraciones lineal y angular.
-  5. Cambiar de pared en cada vuelta completa (idea del usuario, 19/12).
-     Siguiendo una pared por la derecha, el robot gira hacia la derecha
-     al rodear un obstáculo aislado (+360° hacia la pared por vuelta) y
-     hacia la izquierda al recorrer el contorno de la habitación (-360°);
-     por la izquierda, al revés. El giro acumulado desde que empezó a
-     seguir la pared (odometría) dice a qué ha dado la vuelta. La vuelta se
-     da por cerrada al volver al punto donde empezó a seguir la pared: el
-     giro acumulado no sirve para eso, porque no crece de forma regular
-     (cada punta de tabique suma 180° de golpe) y llegaba a ±360° antes de
-     cerrar la vuelta, justo antes de volver al pasillo
-     (maps/b3_vuelta396_seed2). Entonces el robot gira hacia el lado
-     contrario de la pared y vuelve a AVANZAR hasta otra pared. Así alterna entre paredes
-     interiores y el contorno exterior, siempre en bucle, y no se queda
-     dando vueltas a la misma pared.
-
-Al dejar de ver la pared NO se vuelve a AVANZAR. Al llegar de frente a una
-pared, la A1 gira y la deja en el lado contrario al que sigue, donde no
-la ven los sónares que mira; el robot se iría antes de seguirla (ver D5).
 
 Sónares del P3DX (get_sonar(), 1.0 = nada detectado) por su ángulo
 respecto al frente del robot (positivo = izquierda):
@@ -106,8 +76,8 @@ class Controller:
                  speed_scale=SPEED_SCALE):
         self.rng = random.Random(seed)
         self.speed_scale = speed_scale   # ver step()
-        self.loop_closure = loop_closure   # False: criterio anterior, solo
-        self.loop_turn = loop_turn         # el giro (rad, WALL_LOOP_TURN)
+        self.loop_closure = loop_closure   # False: la vuelta se completa
+        self.loop_turn = loop_turn         # al girar loop_turn (rad)
         self.position = (0.0, 0.0)   # posición estimada (odometría)
         self.loop_start = None       # dónde empezó a seguir la pared
         self.left_start = False      # ¿se ha alejado ya de ese punto?
@@ -122,9 +92,8 @@ class Controller:
         self.turned = 0.0            # giro acumulado en el estado actual
         self.ignore_sides_until = 0.0
         self.loops = {'interior': 0, 'exterior': 0}   # vueltas completas
-        # De ellas, las cerradas volviendo al punto de inicio (no por el
-        # último recurso de WALL_LOOP_MAX_TURN): deciden el fin de la
-        # exploración (explored_both).
+        # De ellas, las cerradas al volver al punto de inicio (no al llegar
+        # a WALL_LOOP_MAX_TURN); las usa explored_both().
         self.closed_loops = {'interior': 0, 'exterior': 0}
 
     @property
@@ -140,12 +109,8 @@ class Controller:
         gira y saber cuándo ha vuelto al punto de partida.
 
         Con speed_scale = k, el controlador ve pasar el tiempo k veces más
-        deprisa y sus órdenes se multiplican por k: es el mismo
-        comportamiento a cámara rápida (los mismos giros, las mismas
-        distancias de vagabundeo y las mismas rampas del suavizado, medidas
-        en distancia), con velocidades ×k y aceleraciones ×k². Así, lo que
-        cambie en el mapa se debe a la velocidad (patinaje de las ruedas,
-        sónares que reaccionan más tarde) y no a otro recorrido.'''
+        deprisa y sus órdenes se multiplican por k: el mismo comportamiento
+        a cámara rápida, con velocidades ×k y aceleraciones ×k².'''
         t = t * self.speed_scale
         self.position, heading = (pose[0], pose[1]), pose[2]
         if self.last_heading is not None:
@@ -193,8 +158,8 @@ class Controller:
 
     def _loop_closed(self, turned):
         '''¿Ha dado una vuelta completa a la pared que sigue? 'cerrada' si ha
-        vuelto al punto de inicio, 'forzada' por el último recurso (o con el
-        criterio anterior, solo de giro) y None si no.'''
+        vuelto al punto de inicio, 'forzada' si ha acumulado
+        WALL_LOOP_MAX_TURN (con loop_closure=False, loop_turn) y None si no.'''
         if not self.loop_closure:
             return 'forzada' if turned >= self.loop_turn else None
         distance = math.dist(self.position, self.loop_start)
@@ -206,16 +171,14 @@ class Controller:
 
     def explored_both(self):
         '''¿Ha cerrado ya al menos una vuelta a una pared interior y otra al
-        contorno exterior? Es el criterio de fin de la exploración: para
-        entonces ha recorrido las paredes de los dos tipos.'''
+        contorno exterior? Es el criterio de fin de la exploración.'''
         return all(n >= 1 for n in self.closed_loops.values())
 
     def _cambiar_de_pared(self, t, sonar):
         '''Girar en el sitio hacia el lado contrario de la pared y volver a
         AVANZAR, sin reaccionar a los lados durante WALL_EXIT_CLEAR s.
-        Se sigue girando mientras haya un obstáculo delante (hasta
-        WALL_EXIT_MAX_TURN): si no, AVANZAR volvería a engancharse a la
-        misma pared en el paso siguiente (maps/prueba3_alterna, t = 349 s).'''
+        Sigue girando mientras haya un obstáculo delante, hasta
+        WALL_EXIT_MAX_TURN.'''
         front_clear = min(sonar[2:6]) >= WALL_FOUND_FRONT
         turned = abs(self.turned)
         if ((turned >= WALL_EXIT_TURN and front_clear)
@@ -231,8 +194,7 @@ class Controller:
     def _smooth(self, t, wheels):
         '''Acercar la orden (w_r, w_l) a la deseada sin que la velocidad
         lineal cambie más de MAX_LINEAR_ACCEL ni la de giro más de
-        MAX_ANGULAR_ACCEL por segundo. Se limitan v y w, y no cada rueda,
-        para que un giro brusco se suavice sin alterar su sentido.'''
+        MAX_ANGULAR_ACCEL por segundo. Se limitan v y w, no cada rueda.'''
         dt = max(t - self.last_t, 0.0)
         v_goal, w_goal = _to_vw(*wheels)
         v_last, w_last = self.last_vw
@@ -258,7 +220,7 @@ class Controller:
 
 def _nearest_side(sonar):
     '''Lado en el que el obstáculo está más cerca: sónares 0-3 (izquierda)
-    frente a 4-7 (derecha). En caso de empate, la izquierda, como la A1.'''
+    frente a 4-7 (derecha). En caso de empate, la izquierda.'''
     return LEFT if min(sonar[0:4]) <= min(sonar[4:8]) else RIGHT
 
 
@@ -281,24 +243,21 @@ def _clamp(x, limit):
 
 
 def a1_wall_follow_right(sonar):
-    '''La A1 reflejada: sigue la pared DERECHA (sónares 7 y 6).
-
-    Se refleja la lectura (el sónar i pasa a ser el 7 - i: izquierda <->
-    derecha), se aplica la A1 sin cambios y se intercambian las ruedas.
-    '''
+    '''Seguir la pared DERECHA (sónares 7 y 6): se refleja la lectura (el
+    sónar i pasa a ser el 7 - i), se aplica a1_wall_follow_left y se
+    intercambian las ruedas.'''
     mirrored = [sonar[7 - i] for i in range(8)]
     w_r, w_l = a1_wall_follow_left(mirrored)
     return w_l, w_r
 
 
 def a1_wall_follow_left(sonar):
-    '''Controlador de la práctica A1, sin cambios: sigue la pared IZQUIERDA
-    (sónares 0 y 1) a unos 0.25 m.
+    '''Seguir la pared IZQUIERDA (sónares 0 y 1) a unos 0.25 m.
 
-    Nota: get_sonar() devuelve 1.0 cuando no detecta nada, así que la
-    condición "> 1.0" no se cumple nunca. Sin pared actúa la corrección
-    proporcional (error = 0.75), que también gira a la izquierda buscando
-    la pared, en un círculo de unos 0.22 m de radio.
+    get_sonar() devuelve 1.0 cuando no detecta nada, así que la condición
+    "> 1.0" no se cumple nunca: sin pared actúa la corrección proporcional
+    (error = 0.75), que gira a la izquierda en un círculo de unos 0.22 m de
+    radio.
     '''
     front = min(sonar[2:6])
     front_left = sonar[1]
