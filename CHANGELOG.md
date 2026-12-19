@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Odometry drift correction (phase 3): scan matching against the map (`a2/scan_matching.py`, likelihood field + two-level correlative search) fused with an EKF in `Odometry`; on by default, `--no-correct` disables it
 - Controller improvement 5: the robot changes wall after every full loop (±360° accumulated turn), alternating interior walls and the outer boundary
 - `a2_fakesim.py --slip` to simulate wheel slip; the fake sonars are now cones
+- `a2_report.py`: result table with improvements, drift correction, seed, wall changes and corrected scans
 
 ### Fixed
 

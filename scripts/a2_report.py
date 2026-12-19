@@ -53,6 +53,11 @@ def time_to_fraction(coverage, fraction):
 # ejecución).
 COLUMNS = [
     ('Ejecución', lambda run: run['name']),
+    # Las ejecuciones anteriores a la mejora 5 no guardan 'wall_loops', y
+    # las anteriores a la fase 3 no tienen el parámetro 'correct'.
+    ('Mejoras', lambda run: '1–5' if 'wall_loops' in run else '1–4'),
+    ('Corrección', lambda run: 'sí' if run['params'].get('correct') else 'no'),
+    ('Semilla', lambda run: run['params'].get('seed')),
     ('Celda (m)', lambda run: run['params']['res']),
     ('l_occ', lambda run: run['params']['l_occ']),
     ('l_free', lambda run: run['params']['l_free']),
@@ -62,6 +67,12 @@ COLUMNS = [
     ('Área (m²)', lambda run: run['known_area_m2']),
     ('t al 90 % (s)', lambda run: time_to_fraction(run['coverage'], 0.9)),
     ('Recorrido (m)', lambda run: run['distance_m']),
+    ('Cambios de pared (int./ext.)', lambda run: (
+        '{interior}/{exterior}'.format(**run['wall_loops'])
+        if 'wall_loops' in run else None)),
+    ('Barridos corregidos', lambda run: (
+        f"{run['matcher']['corrected']}/{run['matcher']['calls']}"
+        if run.get('matcher') else None)),
 ]
 
 

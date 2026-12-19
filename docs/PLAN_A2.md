@@ -78,7 +78,7 @@ Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José
      - **Paredes simples y nítidas.** Las vueltas sucesivas a la isla se superponen en la trayectoria estimada, mientras que en `prueba1` se separaban. Comparación: `docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`.
      - Se corrigieron 1533 de 1536 barridos (3 al principio, con el mapa vacío). Corrección máxima en un barrido: 4.6 cm y 0.7°. Corrección acumulada: 15.9 m y 3.4 rad (195°), lo que da una idea de la deriva que habría acumulado la odometría pura.
      - Área: 52.0 m² con corrección frente a 57.1 m² sin ella. Los ≈ 5 m² de más de `prueba1` eran copias giradas del contorno, fuera de la escena.
-     - Duración: 621 s reales para 600 s simulados (`prueba1`: 376 s). La corrección cuesta ≈ 27 ms por barrido.
+     - Duración: 621 s reales para 600 s simulados (`prueba1`: 376 s), pero inflada porque a la vez se ejecutaban pruebas del simulador falso. Medida sin carga: 649 s reales por 900 s simulados con corrección (`prueba4_alterna`) frente a 594 s sin ella (`a5_nocorr`). La corrección cuesta ≈ 27 ms por barrido.
    - **Resultado con la mejora 5 (19/12, `maps/prueba3_alterna`, `--seed 1 --max-time 900`, con corrección):**
      - Deja la isla a los 118.7 s (vuelta "interior"), encuentra el contorno exterior a los 126.5 s y lo sigue por la izquierda **pasando por todas las habitaciones**. A los 345.8 s cuenta una vuelta "exterior" y cambia de pared.
      - El mapa queda completo: todas las paredes y tabiques de la escena, con paredes simples (`docs/evidencias/mejora5_coppelia_prueba2_vs_prueba3.png`). 74.6 m recorridos; 2207 de 2210 barridos corregidos, con un máximo de 5.4 cm y 1.3°.
@@ -100,6 +100,15 @@ Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José
    python scripts/a2_mapping.py --name a1_locc12 --l-occ 1.2 --l-free -0.6
    ```
    Cuando haya mejoras del controlador, repetir con cada una para compararlas con la A1 pura.
+   - **Hecho el 19/12** con el controlador final (A1 + mejoras 1–5), `--seed 1 --max-time 900` y corrección, salvo que se indique otra cosa. Comparar siempre con `maps/prueba4_alterna`, que tiene los parámetros por defecto:
+     | Ejecución | Cambio | Resultado |
+     |---|---|---|
+     | `a5_nocorr` | `--no-correct` | **Paredes dobles** y copias giradas del contorno, como en `prueba1`. 56.0 m² frente a 52.6 m²: el área de más es mapa "inventado" fuera de la escena (curva de cobertura). Confirma la fase 3 con el controlador final. Hay 3 cambios de pared en vez de 4, porque el controlador usa el rumbo estimado y este cambia |
+     | `a5_res010` | `--res 0.10` | Mapa válido pero más basto: paredes de 10 cm, escalonadas, y algún tramo engrosado. 30 barridos sin corregir al principio, porque el mínimo de 200 celdas ocupadas equivale a 4 veces más superficie. Corrección máxima de 12.5 cm. Se mantienen los 5 cm |
+     | `a5_locc12` | `--l-occ 1.2 --l-free -0.6` | Casi igual que con los valores por defecto; algunas paredes interiores algo más continuas. No hay ruido apreciable, así que los valores por defecto (0.85/−0.4) bastan |
+     | `a5_seed2` | `--seed 2` | Empieza directamente en el contorno exterior; 2 cambios de pared (exteriores); mapa completo y nítido (51.3 m²). La mejora 5 funciona con otro recorrido. Caso límite a los 355.7 s: gira los 270° máximos sin encontrar el frente libre y se engancha a la pared que tiene delante (por el otro lado). No se cambia |
+   - Material generado (`python scripts/a2_report.py`): `maps/report/tabla_resultados.md/.csv`, a la que se añadieron las columnas de mejoras, corrección, semilla, cambios de pared y barridos corregidos; `maps/report/cobertura.png` y `maps/report/mapas.png`.
+   - **El área conocida satura en ≈ 52 m²** (la escena mide 10 × 5 m) en todas las ejecuciones con corrección antes de los 100–250 s, porque el lidar ve casi toda la escena desde el centro. Las que siguen creciendo después son las que no tienen corrección: la curva de cobertura mide aquí la deriva, no la exploración. La calidad del mapa se compara en las figuras.
    Cada ejecución deja en `maps/<nombre>/map.json` todos los parámetros y métricas (tabla de resultados de la memoria) y en `snapshots/` la evolución del mapa (figuras).
    Después, generar el material de la memoria:
    ```bash
@@ -110,6 +119,7 @@ Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José
    - Para comparar solo algunas ejecuciones: `--runs maps/a maps/b --out maps/report_x`.
    - **Hacer también una captura de la vista cenital de la escena en CoppeliaSim**, para compararla con el mapa en la memoria.
 7. **Elegir el mapa definitivo** para la A3. Copiarlo o renombrarlo a `maps/final/` y hacer commit (los mapas se versionan).
+   - **Hecho el 19/12:** `maps/final/` es una copia de `maps/prueba4_alterna`: el código actual, con los parámetros por defecto y el mapa más completo y nítido. En su `map.json`, `copied_from` indica de dónde viene. Se puede sustituir por `prueba3_alterna` o `a5_locc12` si se prefiere.
 
 ### 0.4 Síntomas y ajustes
 Todos los parámetros están en **`a2/params.py`**, agrupados y comentados. Algunos también se pueden cambiar con argumentos de `scripts/a2_mapping.py` (`--help`).
@@ -392,9 +402,10 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
   - A1 + mejoras 1–4 (semilla 4, 300 s): 72.0 m², 0 choques.
   - A1 + mejoras 1–5 con corrección (900 s, 5 semillas): 70.4–91.6 m², 0 choques (D5, mejora 5).
   - Fase 3 con un 2 % de deslizamiento: ver 0.5.
+- **Hecho en CoppeliaSim (19/12):** las comparativas de la sección 8 (0.3, paso 6) y el mapa definitivo `maps/final/` (0.3, paso 7).
 - **Pendiente:**
-  1. Ajustar umbrales y ejecutar las comparativas de la sección 8 en CoppeliaSim.
-  2. Elegir el mapa definitivo y copiarlo a `maps/final/`.
+  1. Opcional: comparar con y sin suavizado (mejora 4). Haría falta un flag `--no-smooth`, que aún no existe.
+  2. Terminar la memoria (`docs/MEMORIA_BORRADOR.md`) y pasarla a PDF.
 
 ## 7. Fases y calendario (entrega el domingo 20/12)
 1. **Fase 0 (viernes)**: entorno (`python -m venv .venv`, `pip install -e .`, CoppeliaSim 4.10), calibración del lidar, actualización de `AGENTS.md` con la restricción de la pose y la referencia a este plan.

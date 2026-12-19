@@ -36,9 +36,13 @@ El repositorio incluye dos escenas con lidar. Se eligió el **Hokuyo** frente al
 | Haces sin obstáculo | Se publican (valor 5 m) y aportan espacio libre | Se descartan |
 | Alcance / FOV | 5 m / 240° | 4 m / 270° |
 
-Con el SICK, las zonas sin obstáculos a menos de 4 m (por ejemplo, una habitación vista a través de una puerta) no se marcan como libres. El mayor campo de visión del SICK no compensa, porque el robot hace un giro inicial de 360°.
+Con el SICK, las zonas sin obstáculos a menos de 4 m (por ejemplo, una habitación vista a través de una puerta) no se marcan como libres. El mayor campo de visión del SICK no compensa esa pérdida de espacio libre.
 
-[PENDIENTE: resultado de la calibración (`scripts/a2_calibrate_lidar.py`): orden de los haces y FOV medido.]
+**Calibración del lidar** (`scripts/a2_calibrate_lidar.py`). El Hokuyo de la escena está formado por dos sensores de visión de 120° cada uno (FOV medido: 120.0°), y `lidarData` contiene 684 distancias, 342 de cada sensor. Para conocer el ángulo exacto de cada haz no basta comparar con los sónares: estos solo ven hasta 1 m y están a otra altura y en otra posición del robot, y en la prueba no hubo coincidencia concluyente. Por eso se leyeron los paquetes de los propios sensores de visión, que contienen (x, y, z, distancia) de cada haz en el marco del sensor, y se pasaron al marco del lidar con la montura fija de cada sensor (no es la pose del robot). Las distancias coinciden con `lidarData` y los ángulos muestran que:
+- los datos van en sentido antihorario, de −120° a +120° (primero el sensor derecho);
+- cada sensor tiene 342 haces **con los extremos incluidos**, separados 120°/341 = 0.3519°, de modo que el haz de 0° aparece dos veces.
+
+El modelo inicial (684 haces equiespaciados en 240°) tenía hasta 0.175° de error, unos 1.5 cm a 5 m; con el modelo corregido el error es 0.000°.
 
 ## 3. Estimación de la pose: odometría
 Se usa el modelo cinemático del robot diferencial de las diapositivas del tema 3.3 (diap. 28–32), en forma incremental a partir del giro medido de cada rueda:
@@ -53,7 +57,23 @@ El mapa se expresa en el marco de la pose inicial del robot, (0, 0, 0).
 
 Integrar los encoders es preferible a integrar las velocidades ordenadas: mide el giro real de las ruedas tras la dinámica. Aun así, la odometría acumula error con los deslizamientos y los giros sobre sí mismo (diap. 3.2-20/24).
 
-[PENDIENTE: valoración de la deriva observada en CoppeliaSim. ¿Paredes dobles al volver a zonas ya vistas? ¿Fue necesaria la corrección por scan matching + EKF (diap. 3.3-21, 3.4-7)? Si se implementó, describirla aquí y comparar los mapas con y sin corrección.]
+**Deriva observada.** En la primera prueba en CoppeliaSim (`prueba1`, odometría pura, 600 s) el mapa estaba limpio a los 90 s, pero al final mostraba **paredes dobles**: varias copias del contorno de la escena giradas unos grados entre sí (figura [N]). La deriva es sobre todo angular, porque el robot gira mucho al seguir paredes (74 rad en 600 s) y un error pequeño en cada giro se acumula. Por eso hizo falta corregirla.
+
+### 3.1 Corrección de la deriva: scan matching contra el mapa + EKF
+Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hasta ese momento. Es el *scan matching* de Cartographer (diap. 3.4-7), que busca la pose ξ que minimiza Σ_k (1 − S(T_ξ h_k))², donde h_k son los extremos de los haces con impacto:
+- **Puntuación S** (*likelihood field*, Thrun et al., §6.4): S = exp(−D²/2σ²), con D la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y σ = 5 cm.
+- **Búsqueda correlativa en dos niveles** (Olson, 2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
+- El resultado se acepta en cada barrido, salvo que el mapa tenga aún pocas celdas ocupadas o que la puntuación media sea menor de 0.3 (encaje no fiable).
+
+La pose alineada es la medida z de un **filtro de Kalman extendido** (diap. 3.3-21) cuya predicción es la propia odometría:
+- predicción: Σ ← F Σ Fᵀ + V Q Vᵀ, con F y V las jacobianas del modelo del robot diferencial respecto a la pose y al giro de las ruedas, y Q = diag(k|Δφ_r|, k|Δφ_l|), k = 0.002 rad²/rad;
+- corrección con H = I: K = Σ(Σ + R)⁻¹, μ ← μ + K(z − μ), Σ ← (I − K)Σ, con R = diag(0.03², 0.03², 0.02²).
+
+El barrido se integra con la pose corregida.
+
+Primero se probó a aceptar la corrección solo si mejoraba la puntuación de la odometría en más de un 5 %. En el simulador de depuración, con un deslizamiento artificial del 2 % en una rueda, solo se aceptaron 49 de 671 barridos: el error de cada barrido (≈ 0.17°) era demasiado pequeño para superar el umbral, se acumulaba y el mapa se deformaba, y el *matcher* acababa alineando con un mapa ya deformado (error final de 3.3 m y 54°). Corrigiendo en cada barrido, como Cartographer, el error final fue de 0.24 m y 3.6°, con el mapa limpio.
+
+**Resultado en CoppeliaSim** (`prueba2_corr`, misma semilla y trayectoria que `prueba1`): paredes simples y nítidas, y las vueltas sucesivas a la misma pared se superponen (figura [N], `docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`). Se corrigieron 1533 de 1536 barridos, con correcciones de como mucho 4.6 cm y 0.7° por barrido. Sumadas dan 15.9 m y 195°, una idea de lo que habría derivado la odometría pura. Sin cierre de bucles, el mapa es coherente localmente, pero su marco podría derivar lentamente respecto al mundo.
 
 ## 4. Mapa de ocupación
 ### 4.1 Representación
@@ -112,14 +132,25 @@ La orden de cualquier estado se convierte a velocidad lineal v y angular ω, y s
 
 | Estado | Comportamiento | Transiciones |
 |---|---|---|
-| AVANZAR (inicial) | Avanza a 0.15 m/s con giros al azar de ±0.3 rad/s cada 2–5 s | → SEGUIR_PARED si hay un obstáculo delante a menos de 0.5 m o a un lado a menos de 0.25 m; el lado se fija entonces |
-| SEGUIR_PARED | Controlador de la A1 por el lado más cercano: el original por la izquierda o reflejado por la derecha | — |
+| AVANZAR (inicial) | Avanza a 0.15 m/s con giros al azar de ±0.3 rad/s cada 2–5 s | → SEGUIR_PARED si hay un obstáculo delante a menos de 0.5 m o a un lado a menos de 0.25 m (los lados no cuentan durante 4 s tras cambiar de pared); el lado se fija entonces |
+| SEGUIR_PARED | Controlador de la A1 por el lado más cercano: el original por la izquierda o reflejado por la derecha | → CAMBIAR_DE_PARED cuando el giro acumulado llega a ±360° |
+| CAMBIAR_DE_PARED | Gira en el sitio a 0.6 rad/s hacia el lado contrario de la pared | → AVANZAR tras girar 90° con el frente libre (o 270°) |
 
-Las órdenes de ambos estados pasan por el suavizado de la mejora 4. No hay estado final: cada ejecución dura un tiempo fijo (`--max-time`), y se guarda el mapa al terminar.
+Las órdenes de todos los estados pasan por el suavizado de la mejora 4. No hay estado final: cada ejecución dura un tiempo fijo (`--max-time`), y se guarda el mapa al terminar.
 
-Limitación: una vez en la pared, el robot la sigue hasta el final, así que puede repetir el mismo perímetro o dar vueltas a una isla sin descubrir nada nuevo. [PENDIENTE: valorar en CoppeliaSim cuánto de la escena recorre.]
+### 5.6 Mejora 5: cambiar de pared en cada vuelta completa
+Con las mejoras 1–4, el robot sigue hasta el final la primera pared que encuentra. En CoppeliaSim (`prueba1`, `prueba2_corr`) esa pared era el tramo central del tabique horizontal, que no toca ninguna otra pared (una isla), y el robot le dio vueltas durante los 600 s.
+
+La solución usa una propiedad topológica del seguimiento de paredes. Siguiendo una pared por la derecha, al rodear un obstáculo aislado el robot gira siempre hacia la pared, −360° por vuelta. Al recorrer el contorno de la habitación gira hacia el otro lado, +360° por vuelta. Por la izquierda es al revés. Por tanto, el **giro acumulado** desde que empezó a seguir la pared, medido con el rumbo de la odometría, indica cuándo ha dado una vuelta completa y si ha sido a una pared interior o al contorno exterior. No necesita el mapa ni ninguna planificación.
+
+Al llegar a ±360° el controlador pasa a un estado CAMBIAR_DE_PARED: gira en el sitio hacia el lado contrario de la pared al menos 90°, y sigue girando mientras tenga un obstáculo delante, hasta 270°. Después vuelve a AVANZAR, sin reaccionar a obstáculos laterales durante 4 s para no engancharse otra vez a la misma pared. Así el robot alterna paredes interiores y el contorno exterior, en bucle.
+
+En CoppeliaSim (`prueba4_alterna`, 900 s) deja la isla a los 119 s, recorre el contorno exterior pasando por todas las habitaciones y cambia de pared 4 veces (figura [N]). Si la A1 pierde la pared, describe círculos hacia el lado de la pared; eso también suma 360° y el robot vuelve a AVANZAR, que es lo que conviene.
+
+El giro acumulado a lo largo del contorno no es monótono: rodear la punta de un tabique suma ±180° y cada esquina ∓90°, así que los ±360° pueden alcanzarse antes de completar la vuelta. No es un problema, porque el objetivo es no repetir la misma pared indefinidamente.
 
 [PENDIENTE, si se quiere contar el proceso: alternativas probadas y descartadas para salir de la pared (ver D5 en `docs/PLAN_A2.md`).]
+
 ## 6. Decisiones de diseño
 [Resumir aquí la tabla de la sección 11.1 de `docs/PLAN_A2.md`: decisión, justificación y diapositiva o referencia. También las alternativas descartadas de la sección 10: EKF-SLAM sin landmarks, FastSLAM, Graph SLAM o Cartographer por coste, y el SICK.]
 
@@ -137,45 +168,73 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 | Vagar: giro máximo / cada cuánto | ±0.3 rad/s / 2–5 s | `WANDER_TURN_MAX` / `WANDER_PERIOD` |
 | Pared encontrada (delante / lateral) | < 0.5 m / < 0.25 m | `WALL_FOUND_FRONT` / `WALL_FOUND_SIDE` |
 | Aceleración máxima lineal / angular | 0.3 m/s² / 1.5 rad/s² | `MAX_LINEAR_ACCEL` / `MAX_ANGULAR_ACCEL` |
+| Cambio de pared: vuelta completa / giro de salida / giro máximo | ±360° / 90° / 270° | `WALL_LOOP_TURN` / `WALL_EXIT_TURN` / `WALL_EXIT_MAX_TURN` |
+| Cambio de pared: velocidad de giro / tiempo sin mirar los lados | 0.6 rad/s / 4 s | `WALL_EXIT_SPEED` / `WALL_EXIT_CLEAR` |
+| Scan matching: rejilla gruesa | ±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5° | `MATCH_XY_SPAN`/`_STEP`, `MATCH_TH_SPAN`/`_STEP` |
+| Scan matching: rejilla fina | pasos de 0.5 cm y 0.1° | `MATCH_FINE_XY_STEP` / `MATCH_FINE_TH_STEP` |
+| Scan matching: σ / puntuación mínima / impactos usados | 5 cm / 0.3 / ≤ 240 | `MATCH_SIGMA` / `MATCH_MIN_SCORE` / `MATCH_MAX_POINTS` |
+| EKF: ruido de encoders k / R | 0.002 rad²/rad / (3 cm, 3 cm, 0.02 rad) | `EKF_WHEEL_NOISE` / `EKF_MEASUREMENT_STD` |
+| Corrección de deriva | activada | `--correct` / `--no-correct` |
 | Semilla del azar (vagar) | — | `--seed` |
-| Duración de cada ejecución | 600 s | `--max-time` |
-
-[PENDIENTE: añadir los parámetros de las mejoras y actualizar con los valores finales tras los ajustes en CoppeliaSim.]
+| Duración de cada ejecución | 600–900 s | `--max-time` |
 
 ## 7. Pruebas y resultados
-[PENDIENTE. Para cada prueba: objetivo, parámetros, resultado y comentario.]
-- **Tabla de resultados:** pegar `maps/report/tabla_resultados.md`.
-- **Figura 1:** vista cenital de la escena (captura de CoppeliaSim) frente al mapa final de la mejor ejecución (`map.png`).
-- **Figura 2:** evolución del mapa, 3–4 imágenes de `snapshots/`.
-- **Figura 3:** curva de cobertura (`maps/report/cobertura.png`): A1 pura frente a la A1 con las mejoras.
-- **Figura 4:** mosaico de mapas (`maps/report/mapas.png`) con la comparativa de resolución y de l_occ/l_free.
+Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-hokuyo.ttt` (10 × 5 m, tres zonas separadas por tabiques), en modo síncrono, con el robot en su pose inicial de la escena. Se usó la semilla 1 salvo que se indique otra cosa. Cada ejecución guarda en `maps/<nombre>/` el mapa, la trayectoria, `map.json` con los parámetros y métricas, y capturas cada 30 s.
 
-Pruebas mínimas:
-1. A1 pura con los parámetros por defecto.
-2. A1 con cada mejora, durante el mismo tiempo.
-3. Celdas de 0.05 m frente a 0.10 m.
-4. l_occ/l_free por defecto frente a valores más agresivos (1.2/−0.6).
-5. Si se implementa, con y sin corrección de deriva.
+**Tabla de resultados** (`maps/report/tabla_resultados.md`):
+
+| Ejecución | Mejoras | Corrección | Semilla | Celda (m) | l_occ / l_free | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| prueba1 | 1–4 | no | 1 | 0.05 | 0.85 / −0.4 | 600 | 57.05 | 165 | 53.9 | — | — |
+| prueba2_corr | 1–4 | sí | 1 | 0.05 | 0.85 / −0.4 | 600 | 52.01 | 80 | 53.9 | — | 1533/1536 |
+| prueba3_alterna | 1–5 (*) | sí | 1 | 0.05 | 0.85 / −0.4 | 900 | 52.30 | 85 | 74.6 | 1/1 | 2207/2210 |
+| prueba4_alterna (final) | 1–5 | sí | 1 | 0.05 | 0.85 / −0.4 | 900 | 52.64 | 85 | 73.8 | 1/3 | 2286/2289 |
+| a5_nocorr | 1–5 | no | 1 | 0.05 | 0.85 / −0.4 | 900 | 55.98 | 155 | 74.3 | 1/2 | — |
+| a5_res010 | 1–5 | sí | 1 | 0.10 | 0.85 / −0.4 | 900 | 54.03 | 90 | 73.7 | 1/3 | 2257/2287 |
+| a5_locc12 | 1–5 | sí | 1 | 0.05 | 1.2 / −0.6 | 900 | 53.21 | 90 | 73.9 | 1/3 | 2286/2289 |
+| a5_seed2 | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 900 | 51.28 | 235 | 73.0 | 0/2 | 2198/2200 |
+
+(*) Versión de la mejora 5 sin el giro hasta tener el frente libre.
+
+Pruebas, en el orden en que se hicieron:
+1. **Odometría pura con las mejoras 1–4 (`prueba1`).** El robot se engancha a los 5.6 s al tramo central del tabique (una isla) y le da vueltas hasta el final. El mapa está limpio a los 90 s, pero a los 600 s tiene **paredes dobles**: copias del contorno giradas unos grados (figura [N]). → Hace falta la corrección de deriva (sec. 3.1).
+2. **Con corrección (`prueba2_corr`).** Misma trayectoria; paredes simples y nítidas, y vueltas superpuestas (figura [N]). → La corrección funciona. El robot sigue atrapado en la isla. → Mejora 5.
+3. **Mejora 5 (`prueba3_alterna`, `prueba4_alterna`).** El robot deja la isla y recorre el contorno exterior y todas las zonas (figura [N]). En la primera versión volvía a engancharse a la misma pared tras cambiar (t = 349 s); con el giro hasta tener el frente libre, cambia a otra (t = 362 s). **`prueba4_alterna` es el mapa definitivo** (`maps/final/`, figura 1).
+4. **Sin corrección con el controlador final (`a5_nocorr`).** Vuelven las paredes dobles. → La corrección es necesaria también con la mejora 5.
+5. **Celdas de 0.10 m (`a5_res010`).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
+6. **l_occ / l_free = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
+7. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
+
+**Sobre el área conocida:** en todas las ejecuciones con corrección satura en ≈ 52 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo las ejecuciones sin corrección siguen creciendo después (figura 3): esa área de más es mapa duplicado fuera de la escena. En esta escena la cobertura mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital.
+
+Figuras:
+- **Figura 1:** vista cenital de la escena (`docs/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
+- **Figura 2:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 90, 360 y 900 s).
+- **Figura 3:** curva de cobertura (`maps/report/cobertura.png`).
+- **Figura 4:** mosaico de mapas (`maps/report/mapas.png`).
+- **Figura 5:** `prueba1` frente a `prueba2_corr` (`docs/evidencias/fase3_coppelia_prueba1_vs_prueba2.png`).
+- **Figura 6:** mejoras 1–4 frente a la mejora 5 (`docs/evidencias/mejora5_coppelia_prueba2_vs_prueba3.png`).
 
 ## 8. Comentario crítico, conclusiones y mejoras
-[PENDIENTE: comentar con los resultados reales. Puntos que conviene tratar:]
-- **Deriva de la odometría:** dónde aparece (giros, choques) y su efecto en el mapa (paredes dobles), sin cierre de bucles.
+- **Deriva de la odometría.** Es sobre todo angular: el seguimiento de paredes gira mucho (74 rad en 600 s) y un error pequeño por giro se acumula. Sin corrección, el mapa se estropea en pocos minutos. El scan matching contra el propio mapa + EKF la elimina en la práctica, con unos 27 ms por barrido. No hay cierre de bucles: el mapa es coherente, pero si el error se acumulara lentamente no habría forma de detectarlo. Tampoco hay forma de recuperarse si el robot se "pierde" (corrección mayor de ±10 cm / ±3° entre barridos); en las pruebas no ocurrió.
+- **El controlador usa el rumbo estimado** (mejora 5). Por eso un cambio en la estimación (con o sin corrección) cambia también el recorrido (`a5_nocorr` frente a `prueba4_alterna`).
 - **Obstáculos por debajo del plano del lidar** (≈ 0.31 m): patas de la mesa, sofá… Los detectan los sónares, pero no quedan en el mapa.
-- **Controlador de la A1:** su rama "sin pared" nunca se ejecuta (sec. 5), y sin pared el robot describe círculos cerrados de ≈ 0.22 m.
-- **Limitaciones del seguimiento de paredes:** no llega al centro de las habitaciones, puede dar vueltas a una isla y no sabe cuándo ha terminado. Qué resuelve cada mejora y qué no; en particular, que el robot no deja nunca la pared que encuentra.
-- **Coste computacional** en Python (modo síncrono).
+- **Controlador de la A1:** su rama "sin pared" nunca se ejecuta (sec. 5), y sin pared el robot describe círculos cerrados de ≈ 0.22 m. Con la mejora 5, esos círculos cuentan como una vuelta y el robot vuelve a AVANZAR.
+- **Limitaciones del seguimiento de paredes:** no pasa por el centro de las habitaciones (aquí el lidar de 5 m lo compensa) y no sabe cuándo ha terminado: las ejecuciones duran un tiempo fijo. La mejora 5 evita quedarse en una isla, pero la siguiente pared se elige al azar y puede repetirse. Si al cambiar de pared hay obstáculos en todas direcciones, tras girar 270° se engancha a la pared que tiene delante (`a5_seed2`, t = 356 s).
+- **Coste computacional** en Python y en modo síncrono, con la vista en vivo: 649 s reales por 900 s simulados con corrección (`prueba4_alterna`) frente a 594 s sin ella (`a5_nocorr`). La corrección añade un ≈ 10 %.
+
+**Conclusiones:** [redactar en 4–5 líneas: mapa probabilístico correcto y reutilizable en la A3, la corrección de deriva imprescindible, la mejora 5 permite recorrer toda la escena sin planificación.]
 
 **Mejoras propuestas:**
 - exploración dirigida por el mapa (fronteras con planificación de caminos), que corresponde a la A3;
-- corrección de la deriva por scan matching contra el mapa + EKF (diap. 3.3-21, 3.4-7);
 - SLAM con cierre de bucles (Graph SLAM o Cartographer, diap. 3.2/3.4);
 - fusión de los sónares en el mapa (modelo de Moravec y Elfes);
 - mapa de costes con la distancia a los obstáculos (brushfire, diap. 3.1-52) para la A3.
 
 ## 9. Código externo y referencias
-**Código externo:** todos los algoritmos del paquete `a2/` son propios: odometría, mapa log-odds, trazado de rayos y controlador. Librerías usadas solo como operaciones auxiliares:
+**Código externo:** todos los algoritmos del paquete `a2/` son propios: odometría, EKF, scan matching, mapa log-odds, trazado de rayos y controlador. Librerías usadas solo como operaciones auxiliares:
 - **numpy:** almacenamiento del mapa y cálculo vectorizado.
-- **OpenCV** (`opencv-python`): lectura, escritura y visualización de imágenes.
+- **OpenCV** (`opencv-python`): lectura, escritura y visualización de imágenes, y la transformada de distancia (`cv2.distanceTransform`) del scan matching.
 - **matplotlib:** solo para la gráfica de cobertura de esta memoria (`scripts/a2_report.py`).
 - **coppeliasim-zmqremoteapi-client** y el paquete `core` del repositorio de la asignatura: comunicación con CoppeliaSim.
 
@@ -190,6 +249,7 @@ Se ha usado como referencia, sin copiarlo literalmente:
 - S. Thrun, W. Burgard, D. Fox. *Probabilistic Robotics*. MIT Press, 2005 (cap. 9, Occupancy Grid Mapping).
 - J. E. Bresenham. "Algorithm for computer control of a digital plotter". *IBM Systems Journal* 4(1), 1965.
 - W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". ICRA 2016.
+- E. Olson. "Real-time correlative scan matching". ICRA 2009.
 - H. Moravec, A. Elfes. "High resolution maps from wide angle sonar". ICRA 1985.
 - R. A. Brooks. "A robust layered control system for a mobile robot". *IEEE J. Robotics and Automation* 2(1), 1986.
 
@@ -197,6 +257,6 @@ Se ha usado como referencia, sin copiarlo literalmente:
 [Incluir como texto, en este orden:
 - `scripts/a2_mapping.py` (bucle principal);
 - `a2/controller.py`;
-- `a2/params.py`, `a2/odometry.py`, `a2/lidar.py`, `a2/occupancy_grid.py`, `a2/map_io.py`.
+- `a2/params.py`, `a2/odometry.py`, `a2/scan_matching.py`, `a2/lidar.py`, `a2/occupancy_grid.py`, `a2/map_io.py`.
 
 Opcionales, porque son auxiliares: `a2/run_recorder.py`, `scripts/a2_calibrate_lidar.py` y `scripts/a2_report.py`. El simulador falso (`scripts/a2_fakesim.py`) no forma parte de la práctica.]
