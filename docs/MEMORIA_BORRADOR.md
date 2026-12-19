@@ -47,13 +47,17 @@ Con el SICK, las zonas sin obstáculos a menos de 4 m (por ejemplo, una habitaci
 El modelo inicial (684 haces equiespaciados en 240°) tenía hasta 0.175° de error, unos 1.5 cm a 5 m; con el modelo corregido el error es 0.000°.
 
 ## 3. Estimación de la pose: odometría
-Se usa el modelo cinemático del robot diferencial, en forma incremental a partir del giro medido de cada rueda:
+Se usa el modelo cinemático del robot diferencial, en forma incremental a partir del giro medido de cada rueda, $\Delta\varphi_l$ y $\Delta\varphi_r$:
 
-- Δs_l = r · Δφ_l y Δs_r = r · Δφ_r. Los ángulos de articulación son cíclicos, así que la diferencia se normaliza a [−π, π).
-- Δs = (Δs_r + Δs_l) / 2 y Δθ = (Δs_r − Δs_l) / b.
-- x ← x + Δs·cos(θ + Δθ/2); y ← y + Δs·sin(θ + Δθ/2); θ ← θ + Δθ.
+$$\Delta s_l = r\,\Delta\varphi_l, \qquad \Delta s_r = r\,\Delta\varphi_r$$
 
-Los parámetros se obtuvieron de la geometría de la escena: radio de rueda **r = 0.0975 m** y separación entre ruedas **b = 0.331 m**. El eje está 4.45 cm por delante del origen del robot, donde va montado el lidar, y la implementación tiene en cuenta ese desplazamiento.
+$$\Delta s = \frac{\Delta s_r + \Delta s_l}{2}, \qquad \Delta\theta = \frac{\Delta s_r - \Delta s_l}{b}$$
+
+$$x \leftarrow x + \Delta s\,\cos\left(\theta + \frac{\Delta\theta}{2}\right), \qquad y \leftarrow y + \Delta s\,\sin\left(\theta + \frac{\Delta\theta}{2}\right), \qquad \theta \leftarrow \theta + \Delta\theta$$
+
+Los ángulos de articulación son cíclicos, así que $\Delta\varphi_l$ y $\Delta\varphi_r$ se normalizan a $[-\pi, \pi)$.
+
+Los parámetros se obtuvieron de la geometría de la escena: radio de rueda $r$ = **0.0975 m** y separación entre ruedas $b$ = **0.331 m**. El eje está 4.45 cm por delante del origen del robot, donde va montado el lidar, y la implementación tiene en cuenta ese desplazamiento.
 
 El mapa se expresa en el marco de la pose inicial del robot, (0, 0, 0).
 
@@ -62,14 +66,20 @@ Integrar los encoders es preferible a integrar las velocidades ordenadas: mide e
 **Deriva observada.** En la primera prueba en CoppeliaSim (`prueba1`, odometría pura, 600 s) el mapa estaba limpio a los 90 s, pero al final mostraba **paredes dobles**: varias copias del contorno de la escena giradas unos grados entre sí (figura 2). La deriva es sobre todo angular, porque el robot gira mucho al seguir paredes (74 rad en 600 s) y un error pequeño en cada giro se acumula. Por eso hizo falta corregirla.
 
 ### 3.1 Corrección de la deriva: scan matching contra el mapa + EKF
-Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hasta ese momento. Es el *scan matching* de Cartographer (Hess et al., 2016), que busca la pose ξ que minimiza Σ_k (1 − S(T_ξ h_k))², donde h_k son los extremos de los haces con impacto:
-- **Puntuación S** (*likelihood field*, Thrun et al., §6.4): S = exp(−D²/2σ²), con D la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y σ = 5 cm.
+Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hasta ese momento. Es el *scan matching* de Cartographer (Hess et al., 2016), que busca la pose $\xi$ que minimiza
+$$\sum_k \left(1 - S(T_\xi\, h_k)\right)^2,$$
+donde $h_k$ son los extremos de los haces con impacto, que $T_\xi$ lleva al marco del mapa con la pose $\xi$:
+- **Puntuación $S$** (*likelihood field*, Thrun et al., §6.4): $S = \exp(-D^2/2\sigma^2)$, con $D$ la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y $\sigma = 5$ cm.
 - **Búsqueda correlativa en dos niveles** (Olson, 2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
 - El resultado se acepta en cada barrido, salvo que el mapa tenga aún pocas celdas ocupadas o que la puntuación media sea menor de 0.3 (encaje no fiable).
 
-La pose alineada es la medida z de un **filtro de Kalman extendido** (EKF) cuya predicción es la propia odometría:
-- predicción: Σ ← F Σ Fᵀ + V Q Vᵀ, con F y V las jacobianas del modelo del robot diferencial respecto a la pose y al giro de las ruedas, y Q = diag(k|Δφ_r|, k|Δφ_l|), k = 0.002 rad²/rad;
-- corrección con H = I: K = Σ(Σ + R)⁻¹, μ ← μ + K(z − μ), Σ ← (I − K)Σ, con R = diag(0.03², 0.03², 0.02²).
+La pose alineada es la medida $z$ de un **filtro de Kalman extendido** (EKF) cuya predicción es la propia odometría. Con $\mu$ la pose estimada y $\Sigma$ su covarianza:
+- predicción:
+  $$\Sigma \leftarrow F\,\Sigma\,F^\mathrm{T} + V\,Q\,V^\mathrm{T}, \qquad Q = \operatorname{diag}(k\,|\Delta\varphi_r|,\ k\,|\Delta\varphi_l|),$$
+  con $F$ y $V$ las jacobianas del modelo del robot diferencial respecto a la pose y al giro de las ruedas, y $k = 0.002$ rad²/rad;
+- corrección con $H = I$:
+  $$K = \Sigma\,(\Sigma + R)^{-1}, \qquad \mu \leftarrow \mu + K\,(z - \mu), \qquad \Sigma \leftarrow (I - K)\,\Sigma,$$
+  con $R = \operatorname{diag}(0.03^2,\ 0.03^2,\ 0.02^2)$.
 
 El barrido se integra con la pose corregida.
 
@@ -83,26 +93,26 @@ Se probó también a aceptar la corrección solo si mejoraba la puntuación de l
 
 ## 4. Mapa de ocupación
 ### 4.1 Representación
-Rejilla de 30 × 30 m con celdas de **0.05 m** (600 × 600), centrada en la pose inicial. Cada celda guarda la log-odds de ocupación, l = log(p / (1 − p)), con prior p = 0.5 (l₀ = 0, desconocido).
+Rejilla de 30 × 30 m con celdas de **0.05 m** (600 × 600), centrada en la pose inicial. Cada celda guarda la log-odds de ocupación, $l = \log(p/(1 - p))$, con prior $p = 0.5$ ($l_0 = 0$, desconocido).
 
 La resolución de 5 cm es la que usa Cartographer. Con ella el robot, de unos 0.5 m, ocupa unas diez celdas: es un compromiso entre precisión y coste.
 
 ### 4.2 Actualización
 Para cada barrido del lidar, y siguiendo la regla de impactos y fallos (*hits* y *misses*) de Cartographer:
-- la celda donde termina un haz con impacto se actualiza como **ocupada**, l ← l + l_occ;
-- todas las celdas atravesadas por el haz entre el sensor y el extremo, excluidas las de impacto, se actualizan como **libres**, l ← l + l_free;
+- la celda donde termina un haz con impacto se actualiza como **ocupada**, $l \leftarrow l + l_\mathrm{occ}$;
+- todas las celdas atravesadas por el haz entre el sensor y el extremo, excluidas las de impacto, se actualizan como **libres**, $l \leftarrow l + l_\mathrm{free}$;
 - los haces sin impacto (alcance máximo) solo aportan espacio libre.
 
-Es la actualización bayesiana recursiva expresada en log-odds, en la que el producto de probabilidades se convierte en una suma. Valores: l_occ = 0.85 (p ≈ 0.70) y l_free = −0.4 (p ≈ 0.40). Se recorta a [−5, 5] para que las celdas no se saturen y puedan corregirse, como los límites p_min/p_max de Cartographer.
+Es la actualización bayesiana recursiva expresada en log-odds, en la que el producto de probabilidades se convierte en una suma. Valores: $l_\mathrm{occ} = 0.85$ ($p \approx 0.70$) y $l_\mathrm{free} = -0.4$ ($p \approx 0.40$). Se recorta a $[-5, 5]$ para que las celdas no se saturen y puedan corregirse, como los límites $p_\mathrm{min}$ y $p_\mathrm{max}$ de Cartographer.
 
 Las celdas atravesadas se calculan con un **DDA entero** que recorre una celda por paso a lo largo del eje mayor y redondea el otro eje. Así visita las mismas celdas que el algoritmo de Bresenham, salvo en los empates. Está vectorizado con numpy para procesar los 684 haces a la vez. El barrido solo se integra cuando el robot se ha movido más de 5 cm o ha girado más de 3°.
 
-La probabilidad se recupera como p = 1 − 1/(1 + eˡ). Una celda se considera libre si p < 0.35 y ocupada si p > 0.65.
+La probabilidad se recupera como $p = 1 - 1/(1 + e^{l})$. Una celda se considera libre si $p < 0.35$ y ocupada si $p > 0.65$.
 
 **Ajustes del modelo del sensor.** Se añadieron al evaluar los mapas contra la escena real (sec. 7.1), y cada uno corrige un defecto medido:
 - **Solo los impactos a menos de 3 m marcan ocupado** (`OCC_MAX_RANGE`), como hace Cartographer con su alcance máximo (`max_range`): los puntos más lejanos solo se insertan como espacio libre. Un error de rumbo desplaza el impacto en proporción a la distancia: 2° a 5 m son 17 cm. Las paredes vistas de lejos con un rumbo algo equivocado quedaban escritas para siempre y, al pasar cerca, se dibujaban otra vez en su sitio (paredes dobles, figura 4). El lidar no era la causa: sobre un muro recto, sus impactos se desvían menos de 2 cm incluso a 5 m.
-- **Los rayos de esos impactos lejanos solo liberan** hasta 0.3 m antes del impacto, y nunca rebajan una celda que ya está ocupada. Sin esto, borraban las paredes que se habían marcado de cerca (figura 5): faltaba el +l_occ del impacto que compensaba la resta del rayo. Los rayos casi rasantes atraviesan la pared mucho antes del impacto, así que el margen solo no bastaba. Una medida lejana, menos fiable, no debe borrar lo que escribió una cercana.
-- **El rayo de un impacto cercano libera hasta 0.1 m antes del impacto.** Es el grosor de obstáculo α/2 del modelo inverso del sensor (Thrun et al., tabla 9.2), que antes era de una celda. Con un error de pose de una celda, el rayo cruzaba a veces la celda de la superficie y la borraba.
+- **Los rayos de esos impactos lejanos solo liberan** hasta 0.3 m antes del impacto, y nunca rebajan una celda que ya está ocupada. Sin esto, borraban las paredes que se habían marcado de cerca (figura 5): faltaba el $+l_\mathrm{occ}$ del impacto que compensaba la resta del rayo. Los rayos casi rasantes atraviesan la pared mucho antes del impacto, así que el margen solo no bastaba. Una medida lejana, menos fiable, no debe borrar lo que escribió una cercana.
+- **El rayo de un impacto cercano libera hasta 0.1 m antes del impacto.** Es el grosor de obstáculo $\alpha/2$ del modelo inverso del sensor (Thrun et al., tabla 9.2), que antes era de una celda. Con un error de pose de una celda, el rayo cruzaba a veces la celda de la superficie y la borraba.
 
 El scan matching sí usa todos los impactos, también los lejanos, porque son los que mejor fijan el giro.
 
@@ -114,7 +124,7 @@ El enunciado recomienda, por compatibilidad con la A3, guardar el mapa en un arr
 ## 5. Controlador
 El punto de partida es el **controlador de la A1, sin cambios**. Sigue la pared izquierda con los sónares 0 y 1 a unos 0.25 m mediante una corrección proporcional, y gira a la derecha casi parado si el frente (sónares 2–5) está a menos de 0.25 m.
 
-Al reutilizarlo se vio que su rama "sin pared" (`min(front_left, left) > 1.0`) nunca se ejecuta: `get_sonar()` devuelve como máximo 1.0 m cuando no detecta nada. Sin pared actúa la corrección proporcional con error 0.75 (w_r = 1.75, w_l = 0.25 rad/s), que gira a la izquierda buscando la pared en un círculo cerrado de unos 0.22 m de radio. Si el robot arranca sin una pared a menos de 1 m a su izquierda, gira en círculos sin avanzar. Se ha mantenido el código tal como se entregó y se ha documentado.
+Al reutilizarlo se vio que su rama "sin pared" (`min(front_left, left) > 1.0`) nunca se ejecuta: `get_sonar()` devuelve como máximo 1.0 m cuando no detecta nada. Sin pared actúa la corrección proporcional con error 0.75 ($\omega_r = 1.75$, $\omega_l = 0.25$ rad/s), que gira a la izquierda buscando la pared en un círculo cerrado de unos 0.22 m de radio. Si el robot arranca sin una pared a menos de 1 m a su izquierda, gira en círculos sin avanzar. Se ha mantenido el código tal como se entregó y se ha documentado.
 
 El mapa se actualiza en cada paso con independencia del controlador.
 
@@ -136,7 +146,7 @@ Para seguir la pared derecha se reutiliza la A1 sin cambios: se reflejan los só
 ### 5.4 Mejora 4: suavizar los giros y la velocidad
 Era otra mejora pendiente de la A1. Su controlador salta de golpe de avanzar (1.0, 1.0 rad/s en las ruedas) a girar casi parado (−0.8, +0.3) cuando tiene una pared delante. En el robot real esos saltos hacen patinar las ruedas, y el deslizamiento es justo lo que la odometría no puede medir: la pose deriva y el mapa se deforma.
 
-La orden de cualquier estado se convierte a velocidad lineal v y angular ω, y se limita cuánto pueden cambiar por segundo: 0.3 m/s² y 1.5 rad/s². Se limitan v y ω, y no cada rueda por separado, para que un giro se suavice sin cambiar de sentido. El cambio de seguir la pared a girar ante un obstáculo pasa a durar unos 0.4 s; en ese tiempo el robot avanza unos 2 cm más, con margen frente a los 0.25 m a los que gira la A1.
+La orden de cualquier estado se convierte a velocidad lineal $v$ y angular $\omega$, y se limita cuánto pueden cambiar por segundo: 0.3 m/s² y 1.5 rad/s². Se limitan $v$ y $\omega$, y no cada rueda por separado, para que un giro se suavice sin cambiar de sentido. El cambio de seguir la pared a girar ante un obstáculo pasa a durar unos 0.4 s; en ese tiempo el robot avanza unos 2 cm más, con margen frente a los 0.25 m a los que gira la A1.
 
 ### 5.5 Máquina de estados completa
 
@@ -173,7 +183,7 @@ Cada decisión se tomó con una prueba en CoppeliaSim (sec. 7):
 | Corregir en cada barrido | Con un umbral de mejora del 5 % solo se corrigieron 12 de 2292 barridos y volvieron las paredes dobles (`a5_gain5`); Cartographer también alinea cada barrido | Sec. 3.1; figura 3 |
 | Solo los impactos a menos de 3 m marcan ocupado | Un error de rumbo desplaza el impacto en proporción a la distancia; las paredes vistas solo de lejos se duplicaban (11 % de celdas fantasma en `prueba4_alterna`, 0.1 % con el límite); como el alcance máximo (`max_range`) de Cartographer | Sec. 4.2; figuras 4 y 5 |
 | Rayos de impactos lejanos: margen de 0.3 m y sin rebajar celdas ocupadas | Sin ello, borraban las paredes marcadas de cerca (cobertura del 76 % frente al 90 %) | Sec. 4.2 y 7.2; figura 5 |
-| Rayo de un impacto cercano: margen de 0.1 m | Grosor de obstáculo α/2 del modelo inverso del sensor; el 73 % de los borrados de pared eran la celda de la superficie | Sec. 4.2 y 7.2 |
+| Rayo de un impacto cercano: margen de 0.1 m | Grosor de obstáculo $\alpha/2$ del modelo inverso del sensor; el 73 % de los borrados de pared eran la celda de la superficie | Sec. 4.2 y 7.2 |
 | Controlador de la A1 como base, sin planificación de caminos | Lo pide el enunciado; la planificación es la tarea de la A3 | Enunciado; memoria de la A1 |
 | Mejoras 1–4 del controlador | Avanzar hasta una pared, vagar, seguir la pared más cercana y suavizar los giros | Sec. 5.1–5.4 |
 | Mejora 5: cambiar de pared en cada vuelta completa | El robot daba vueltas a una isla (`prueba1`); el signo del giro acumulado distingue una isla del contorno | Sec. 5.6; figura 6 |
@@ -195,8 +205,8 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 | Parámetro | Valor | Constante (argumento) |
 |---|---|---|
 | Celda del mapa | 0.05 m | `MAP_RESOLUTION` (`--res`) |
-| l_occ / l_free / recorte | 0.85 / −0.4 / ±5 | `L_OCC` (`--l-occ`), `L_FREE` (`--l-free`), `L_MIN`/`L_MAX` |
-| Umbrales libre / ocupado | p < 0.35 / p > 0.65 | `FREE_PROB` / `OCC_PROB` |
+| $l_\mathrm{occ}$ / $l_\mathrm{free}$ / recorte | 0.85 / −0.4 / ±5 | `L_OCC` (`--l-occ`), `L_FREE` (`--l-free`), `L_MIN`/`L_MAX` |
+| Umbrales libre / ocupado | $p < 0.35$ / $p > 0.65$ | `FREE_PROB` / `OCC_PROB` |
 | Integración de un barrido | tras 5 cm o 3° | `SCAN_MIN_MOVE` / `SCAN_MIN_TURN` |
 | Alcance de los impactos que marcan ocupado | 3 m | `OCC_MAX_RANGE` (`--occ-max-range`) |
 | Rayo libre: margen antes de un impacto cercano / lejano | 0.1 m / 0.3 m | `HIT_FREE_MARGIN` (`--hit-margin`) / `FAR_HIT_FREE_MARGIN` (`--far-margin`) |
@@ -212,8 +222,8 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 | Cambio de pared: velocidad de giro / tiempo sin mirar los lados | 0.6 rad/s / 4 s | `WALL_EXIT_SPEED` / `WALL_EXIT_CLEAR` |
 | Scan matching: rejilla gruesa | ±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5° | `MATCH_XY_SPAN`/`_STEP`, `MATCH_TH_SPAN`/`_STEP` |
 | Scan matching: rejilla fina | pasos de 0.5 cm y 0.1° | `MATCH_FINE_XY_STEP` / `MATCH_FINE_TH_STEP` |
-| Scan matching: σ / puntuación mínima / impactos usados | 5 cm / 0.3 / ≤ 240 | `MATCH_SIGMA` / `MATCH_MIN_SCORE` / `MATCH_MAX_POINTS` |
-| EKF: ruido de encoders k / R | 0.002 rad²/rad / (3 cm, 3 cm, 0.02 rad) | `EKF_WHEEL_NOISE` / `EKF_MEASUREMENT_STD` |
+| Scan matching: $\sigma$ / puntuación mínima / impactos usados | 5 cm / 0.3 / ≤ 240 | `MATCH_SIGMA` / `MATCH_MIN_SCORE` / `MATCH_MAX_POINTS` |
+| EKF: ruido de encoders $k$ / $R$ | 0.002 rad²/rad / (3 cm, 3 cm, 0.02 rad) | `EKF_WHEEL_NOISE` / `EKF_MEASUREMENT_STD` |
 | Corrección de deriva | activada | `--correct` / `--no-correct` |
 | Semilla del azar (vagar) | — | `--seed` |
 | Duración de cada ejecución | 600–900 s | `--max-time` |
@@ -223,7 +233,7 @@ Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-h
 
 **Tabla de resultados** (`maps/report/tabla_resultados.md`):
 
-| Ejecución | Mejoras | Corrección | Semilla | Celda (m) | l_occ / l_free | Alcance ocupado | Vuelta completa | Fin | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
+| Ejecución | Mejoras | Corrección | Semilla | Celda (m) | $l_\mathrm{occ}$ / $l_\mathrm{free}$ | Alcance ocupado | Vuelta completa | Fin | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | prueba1 | 1–4 | no | 1 | 0.05 | 0.85 / −0.4 | ∞ | — | tiempo | 600 | 57.05 | 165 | 53.9 | — | — |
 | prueba2_corr | 1–4 | sí | 1 | 0.05 | 0.85 / −0.4 | ∞ | — | tiempo | 600 | 52.01 | 80 | 53.9 | — | 1533/1536 |
@@ -250,7 +260,7 @@ Pruebas, en el orden en que se hicieron:
 3. **Mejora 5 (`prueba3_alterna`, `prueba4_alterna`).** El robot deja la isla y recorre el contorno exterior y todas las zonas (figura 6). En la primera versión volvía a engancharse a la misma pared tras cambiar (t = 349 s); con el giro hasta tener el frente libre, cambia a otra (t = 362 s). `prueba4_alterna` fue el primer mapa definitivo, pero la evaluación contra la escena (sec. 7.1) mostró paredes dobles: un 11 % de celdas fantasma.
 4. **Sin corrección con el controlador final (`a5_nocorr`).** Vuelven las paredes dobles. → La corrección es necesaria también con la mejora 5.
 5. **Celdas de 0.10 m (`a5_res010`, figura 8).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
-6. **l_occ / l_free = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
+6. **$l_\mathrm{occ}$ / $l_\mathrm{free}$ = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
 7. **Corrección solo si mejora un 5 % (`a5_gain5`).** Solo 12 barridos corregidos y paredes dobles. → Se corrige en cada barrido (sec. 3.1).
 8. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
 
