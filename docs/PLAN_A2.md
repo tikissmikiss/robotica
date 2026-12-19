@@ -2,11 +2,42 @@
 
 > Este plan recoge la investigación y las decisiones de diseño para que cualquier agente o equipo pueda continuar el trabajo.
 > Ubicación: `docs/PLAN_A2.md`. Hay que mantenerlo actualizado cuando cambie una decisión.
-> Fecha: 18/12/2026. **Entrega: domingo 20/12/2026** (memoria PDF en Moodle).
+> Fecha: 18/12/2026; última actualización: 19/12/2026 (noche). **Entrega: domingo 20/12/2026** (memoria PDF en Moodle).
 
 ## 0. CÓMO CONTINUAR EN OTRO EQUIPO (leer primero)
 
-### 0.1 Estado al cambiar de equipo (18/12)
+### 0.0 Estado al cambiar de equipo (19/12, noche): solo queda la memoria
+**El código y las pruebas están terminados.** El usuario está satisfecho con el mapa final. Lo que queda es redactar la memoria a partir de `docs/MEMORIA_BORRADOR.md`.
+
+1. **Preparar el equipo:**
+   ```bash
+   git pull
+   source .venv/bin/activate          # o crear el entorno (0.2)
+   pip install -e ".[report]"         # a2 + matplotlib para las figuras
+   ```
+   CoppeliaSim no hace falta para la memoria. Todas las figuras y tablas están en el repositorio y se regeneran sin él (punto 4).
+2. **Mapa definitivo para la A3:** `maps/final/`, copia de `maps/c2_final_seed2` (paso 7 de 0.3). Contra la escena da 99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas (D8).
+3. **Memoria:** el borrador está completo, sin huecos `[PENDIENTE]`. Falta:
+   - revisar la propuesta de conclusiones (sec. 8);
+   - pasarlo a Word o Google Docs con el formato de la memoria de la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`);
+   - insertar las 11 figuras (lista al final de la sec. 7 del borrador, numeradas por orden de aparición);
+   - verificar las referencias (sec. 9) y añadir el apéndice de código.
+   - **Regla:** la memoria no menciona el simulador falso.
+4. **Dónde está cada cosa:**
+   - Historia de cada decisión, con su evidencia: D5 (controlador; mejora 5 con el cierre de vuelta y el criterio de parada), D7 (corrección de deriva) y **D8 (paredes dobles: diagnóstico, modelo del sensor, borrado de paredes)**. Tabla de justificaciones: 11.1.
+   - Figuras: `docs/evidencias/<tema>/` (`evaluacion.md` + una figura por mapa) y `maps/report/` (tabla general, cobertura y mosaico). Las de `docs/evidencias/fakesim/` no van en la memoria.
+   - Ejecuciones: `maps/<nombre>/`, con `map.json`, capturas y, desde `b1_alcance3`, los datos en bruto (`raw_log.npz`). Las carpetas sin `raw_log.npz` cuyo `map.json` tiene `replayed_from` son reproducciones de `a2_replay.py` sobre los datos de otra ejecución.
+   - Regenerar las figuras:
+     - `python scripts/a2_report.py [--runs … --out …]`;
+     - `python scripts/a2_evaluate.py maps/a maps/b --out docs/evidencias/<tema>`;
+     - `python scripts/a2_replay.py maps/<ejecución> --name <nuevo> [parámetros]`, que reconstruye un mapa sin CoppeliaSim.
+5. **Si hay que volver a simular** (no debería hacer falta):
+   - usar siempre `--show` y, en un portátil, `--no-render`;
+   - con la vista 3D, el portátil de José se apagó tres veces por temperatura (99 °C) el 19/12. Allí se usó un vigilante fuera del repositorio (`/tmp/opencode/tools/thermal_guard.sh`), que pasa a `powerprofilesctl set power-saver` por encima de 90 °C y vuelve a `balanced` por debajo de 75 °C;
+   - no lanzar cálculos pesados mientras simula;
+   - la configuración por defecto es la del mapa final: `python scripts/a2_mapping.py --seed 2 --max-time 900 --show --no-render`, que termina sola hacia los 633 s.
+
+### 0.1 Estado al cambiar de equipo (18/12; historial)
 - El código de la fase 1 (odometría, mapa log-odds y guardado) está escrito (sección 6b) y **solo se ha probado con el simulador falso** `scripts/a2_fakesim.py`.
 - **El 18/12 se eliminó la planificación de caminos** (fronteras + A*): es la tarea de la práctica A3 y queda fuera del alcance de la A2 (decisión del usuario). El controlador es ahora **el de la A1, sin cambios**. Las mejoras para explorar se añadirán poco a poco sobre él (D5).
 - **19/12: puesta en marcha en CoppeliaSim 4.10** (0.3), en el equipo de José:
@@ -32,7 +63,7 @@
    ```bash
    python scripts/a2_fakesim.py --max-time 300 --seed 4      # añadir --show para verlo en vivo
    ```
-   Debe terminar por tiempo máximo. La versión actual del controlador aún no tiene resultados de referencia (D5).
+   Debe terminar por tiempo máximo, o antes si cierra una vuelta interior y otra exterior (criterio de parada, D5). Es solo una prueba de depuración: los resultados de la práctica son los de CoppeliaSim.
    - Los resultados se guardan en `results/simulation_<AAAAMMDD_HHMMSS>/` en la raíz del proyecto, sea cual sea el directorio actual.
    - `results/` está en `.gitignore`: son pruebas de depuración, no resultados de la práctica.
    - Los mapas reales de CoppeliaSim van en `maps/` y sí se versionan.
@@ -65,7 +96,7 @@ Para abrir CoppeliaSim con la escena desde la terminal (ruta del equipo de José
 3. **Primera ejecución**: `python scripts/a2_mapping.py --show --name prueba1`.
    - Se abre una ventana OpenCV con el mapa: trayectoria en azul y flecha roja para la pose.
    - Cada 30 s imprime el área conocida y la pose estimada.
-   - Termina por `--max-time` (600 s por defecto), al parar la simulación en CoppeliaSim o con Ctrl+C. **En todos los casos guarda el mapa** en `maps/prueba1/`.
+   - Termina por `--max-time` (600 s por defecto), al parar la simulación en CoppeliaSim o con Ctrl+C. Desde el 19/12 (tarde), también al cerrar una vuelta interior y otra exterior (`--stop-after-loops`, D5). **En todos los casos guarda el mapa** en `maps/prueba1/`.
    - Ctrl+C solo activa una bandera y el bucle termina al acabar el paso en curso; un segundo Ctrl+C aborta. Antes, el Ctrl+C podía cortar una llamada ZMQ a medias: el socket quedaba roto, no se paraba la simulación y, como se intentaba parar el robot antes de guardar, tampoco se guardaba el mapa (corregido el 19/12; ahora se guarda primero el mapa).
 4. **Revisar `maps/prueba1/map_traj.png`** y comparar con la vista cenital de la escena. El mapa aparece girado ≈ −150° porque su marco es la pose inicial del robot; es lo esperado.
    - **Paredes dobles o desplazadas al volver a una zona ya vista** → la odometría deriva: hay que implementar la fase 3 (D7, sección 0.5).
@@ -173,10 +204,7 @@ Guía original:
 - Probarlo primero con `scripts/a2_fakesim.py`. Para provocar deriva, añadir en `World.step` un factor de deslizamiento en una rueda (p. ej. `self.q_right += self.w_right * DT * 1.02`).
 
 ### 0.6 Memoria (entrega PDF, domingo 20/12)
-**Borrador ya redactado en `docs/MEMORIA_BORRADOR.md`.**
-- Introducción, entorno, odometría, mapa, parámetros, código externo y referencias están escritos.
-- Faltan los huecos `[PENDIENTE: …]`: las mejoras del controlador (según se añadan) y lo que depende de las pruebas en CoppeliaSim (calibración, deriva, resultados, figuras y comentario crítico).
-- Pasarlo a Word o Google Docs con el formato de la memoria de la A1 y exportarlo a PDF.
+**Borrador completo en `docs/MEMORIA_BORRADOR.md`** (19/12, noche): todas las secciones están redactadas con los resultados de CoppeliaSim, y las conclusiones son una propuesta. Lo que queda está en 0.0, punto 3.
 
 Estructura (la del borrador), siguiendo lo que pide el enunciado:
 1. Portada con los nombres de los dos integrantes.
@@ -195,12 +223,12 @@ Estructura (la del borrador), siguiendo lo que pide el enunciado:
 7. Comentario crítico:
    - deriva de la odometría;
    - obstáculos bajos que el lidar no ve;
-   - limitaciones del seguimiento de paredes (no llega al centro, sin criterio de fin) y lo que aporta cada mejora.
+   - limitaciones del seguimiento de paredes (no llega al centro; el criterio de fin no garantiza verlo todo) y lo que aporta cada mejora.
 8. Conclusiones y mejoras: corrección de deriva o SLAM con cierre de bucles (Cartographer), modelo de sónar de Moravec y Elfes, exploración dirigida por el mapa (fronteras con planificación, que corresponde a la A3), etc.
 9. Código externo y referencias. Hay que indicar el origen y el propósito (sección 8). Las fórmulas y diapositivas exactas para citar están en **`docs/RESUMEN_DIAPOSITIVAS.md`**.
 10. Apéndice con el código (`a2/` y `scripts/a2_mapping.py`) como texto.
 
-El enunciado permite añadir el código como apéndice y dice que se pueden pedir escenas o ficheros complementarios. El simulador falso **no** es un resultado de la práctica; como mucho, mencionarlo como herramienta de depuración.
+El enunciado permite añadir el código como apéndice y dice que se pueden pedir escenas o ficheros complementarios. El simulador falso **no** es un resultado de la práctica y **no se menciona** en la memoria (regla del usuario, 0.1).
 
 ## 1. Qué pide el enunciado (`slides/Enunciado Practica A2. Construcción de mapas.pdf`)
 - Ampliar el controlador de la práctica A1 con alguna característica que mejore la exploración y evite que el robot quede atrapado en zonas o habitaciones.
@@ -517,7 +545,7 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | Opción | Diapositivas | Aporta | Problema | Decisión |
 |---|---|---|---|---|
 | Seguir pared (A1) | 1.5-6/11 | Recorre perímetros | No llega al centro, da vueltas alrededor de islas, no tiene fin; sin pared cerca gira en círculos | **Base** |
-| A1 + FSM + wander/noise | 2.1-13/18 | Barata, sale de bucles al azar | Sin garantía ni criterio de fin | Mejoras candidatas (D5) |
+| A1 + FSM + wander/noise | 2.1-13/18 | Barata, sale de bucles al azar | Sin garantía de verlo todo; el criterio de fin (una vuelta interior y otra exterior) no la da | **Implementada** (mejoras 1–5, D5) |
 | Fronteras + A* | 4.1, Yamauchi | Sistemática y termina sola | Es planificación de caminos | Fuera del alcance: A3 (D6) |
 
 ## 11. Justificaciones para la memoria (lista de comprobación)
@@ -540,6 +568,9 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | Mejora 5: cambiar de pared en cada vuelta completa (±360°) | En CoppeliaSim el robot daba vueltas a una isla los 600 s. El giro acumulado siguiendo una pared distingue una isla (hacia la pared) del contorno exterior (hacia fuera); en ambos casos se cambia de pared y así se alternan paredes interiores y exteriores | Diap. 1.5-6/11 (seguir paredes, sus limitaciones), 2.1-13/18 (FSM de comportamientos); `maps/prueba1`, `maps/prueba3_alterna` |
 | Corrección de deriva (scan matching contra el mapa + EKF) | Hizo falta: `maps/prueba1` con paredes dobles y `maps/prueba2_corr` nítido. Descartados EKF-SLAM (no hay landmarks), FastSLAM y Graph SLAM (coste) | Diap. 3.2, 3.3-21, 3.4-7; Thrun §6.4; Olson 2009; sec. 10 y 0.5 |
 | Corregir en cada barrido (no solo si mejora un 5 %) | Con el umbral, el error pequeño de cada barrido se acumulaba y el mapa se deformaba (3.3 m y 54° de error en el simulador falso; 0.24 m y 3.6° corrigiendo siempre) | Diap. 3.4-7 (Cartographer alinea cada barrido); 0.5 |
+| Alcance de 3 m para marcar ocupado | Las paredes vistas solo de lejos se duplicaban con el error de rumbo (11 % de celdas fantasma en `prueba4_alterna`, 0.1 % con el límite) | Diap. 3.4-7 (alcance máximo de Cartographer); D8 |
+| Rayos lejanos: margen de 0.3 m y sin rebajar ocupadas; rayos cercanos: margen de 0.1 m | Los rayos borraban paredes ya marcadas; el 73 % de los borrados cercanos eran la celda de la superficie | Thrun, tabla 9.2 (grosor α/2); D8 |
+| Vuelta completa por cierre de posición; fin al cerrar una vuelta interior y otra exterior | El giro acumulado no es monótono y el robot no volvía al pasillo (`b2`, `b3`); criterio de parada sin planificación | D5 (mejora 5), D8 |
 | Salida en PGM + YAML | Formato estándar, compatible con la A3, recomendado por el enunciado | Enunciado; ROS map_server |
 
 ### 11.2 Huecos que hay que cubrir (sobre todo con pruebas en CoppeliaSim)
