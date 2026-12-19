@@ -28,7 +28,8 @@ de la práctica A3. Usa los sónares y el rumbo estimado por la odometría.
                     lado contrario de la pared     con el frente libre (o al girar
                                                    WALL_EXIT_MAX_TURN)
 
-La orden de cualquier estado pasa después por el suavizado (_smooth).
+La orden de cualquier estado pasa después por el suavizado (_smooth) y,
+con --speed-scale, por el factor de velocidad (ver step()).
 
 Fin de la exploración: explored_both() se cumple al cerrar (volviendo al
 punto de inicio) una vuelta a una pared interior y otra al contorno
@@ -84,7 +85,7 @@ from enum import Enum
 
 from .odometry import wrap_angle
 from .params import (FORWARD_SPEED, MAX_ANGULAR_ACCEL, MAX_LINEAR_ACCEL,
-                     WALL_EXIT_CLEAR, WALL_EXIT_MAX_TURN, WALL_EXIT_SPEED,
+                     SPEED_SCALE, WALL_EXIT_CLEAR, WALL_EXIT_MAX_TURN, WALL_EXIT_SPEED,
                      WALL_EXIT_TURN,
                      WALL_FOUND_FRONT, WALL_FOUND_SIDE, WALL_LOOP_CLOSE,
                      WALL_LOOP_LEAVE, WALL_LOOP_MAX_TURN, WALL_LOOP_MIN_TURN,
@@ -102,8 +103,10 @@ class State(Enum):
 
 class Controller:
 
-    def __init__(self, seed=None, loop_closure=True, loop_turn=WALL_LOOP_TURN):
+    def __init__(self, seed=None, loop_closure=True, loop_turn=WALL_LOOP_TURN,
+                 speed_scale=SPEED_SCALE):
         self.rng = random.Random(seed)
+        self.speed_scale = speed_scale   # ver step()
         self.loop_closure = loop_closure   # False: criterio anterior, solo
         self.loop_turn = loop_turn         # el giro (rad, WALL_LOOP_TURN)
         self.position = (0.0, 0.0)   # posición estimada (odometría)
@@ -135,7 +138,16 @@ class Controller:
     def step(self, t, sonar, pose):
         '''Velocidades de las ruedas (w_r, w_l) para este paso.
         pose: (x, y, rumbo) estimados por la odometría, para medir cuánto
-        gira y saber cuándo ha vuelto al punto de partida.'''
+        gira y saber cuándo ha vuelto al punto de partida.
+
+        Con speed_scale = k, el controlador ve pasar el tiempo k veces más
+        deprisa y sus órdenes se multiplican por k: es el mismo
+        comportamiento a cámara rápida (los mismos giros, las mismas
+        distancias de vagabundeo y las mismas rampas del suavizado, medidas
+        en distancia), con velocidades ×k y aceleraciones ×k². Así, lo que
+        cambie en el mapa se debe a la velocidad (patinaje de las ruedas,
+        sónares que reaccionan más tarde) y no a otro recorrido.'''
+        t = t * self.speed_scale
         self.position, heading = (pose[0], pose[1]), pose[2]
         if self.last_heading is not None:
             self.turned += wrap_angle(heading - self.last_heading)
@@ -147,7 +159,8 @@ class Controller:
             wheels = self._seguir_pared(t, sonar)
         else:
             wheels = self._cambiar_de_pared(t, sonar)
-        return self._smooth(t, wheels)
+        w_r, w_l = self._smooth(t, wheels)
+        return w_r * self.speed_scale, w_l * self.speed_scale
 
     # --- Estados ------------------------------------------------------------
     def _avanzar(self, t, sonar):
@@ -240,7 +253,8 @@ class Controller:
         self.turned = 0.0            # el giro se mide desde el cambio
         self.loop_start = self.position   # y la vuelta, desde aquí
         self.left_start = False
-        self.transitions.append((round(t, 2), old, self.label))
+        # t es el tiempo del controlador (ver step()); se guarda el real.
+        self.transitions.append((round(t / self.speed_scale, 2), old, self.label))
 
 
 def _nearest_side(sonar):

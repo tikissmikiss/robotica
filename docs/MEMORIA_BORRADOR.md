@@ -2,7 +2,7 @@
 
 > **Instrucciones (borrar al pasar a limpio).**
 > - Borrador en Markdown para pasarlo a Word o Google Docs con el mismo formato que la memoria de la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`) y exportarlo a PDF.
-> - **Estado (19/12, noche):** todo el texto está redactado con los resultados de CoppeliaSim, y las conclusiones son una propuesta para revisar. Queda pasarlo a limpio, insertar las figuras (lista al final de la sec. 7, por orden de aparición) y verificar las referencias. Cada afirmación tiene su evidencia en `maps/` o `docs/evidencias/`, y su historia completa en `docs/PLAN_A2.md` (D5, D7 y D8).
+> - **Estado (19/12, noche):** todo el texto está redactado con los resultados de CoppeliaSim, y las conclusiones son una propuesta para revisar. La memoria generada a partir de este borrador, con portada, índice, figuras y apéndice de código, está en `memoria/` (Word y PDF; ver `docs/PLAN_A2.md`, sec. 0.0). Cada afirmación tiene su evidencia en `maps/` o `docs/evidencias/`, y su historia completa en `docs/PLAN_A2.md` (D5, D7 y D8).
 > - Tablas y figuras: `python scripts/a2_report.py` genera en `maps/report/` las tablas (`tabla_resultados.md/.csv`), la curva `cobertura.png` y el mosaico `mapas.png`. Cada ejecución tiene además su `map_traj.png` y su carpeta `snapshots/`.
 > - **No mencionar el simulador falso** (`scripts/a2_fakesim.py`, `results/`) ni usar sus resultados: todas las evidencias de la memoria son de CoppeliaSim (`maps/`, `docs/evidencias/`).
 > - Verificar los datos bibliográficos de la sección 9 antes de entregar.
@@ -20,6 +20,8 @@ El sistema desarrollado combina tres elementos:
 3. el **controlador de seguimiento de paredes de la A1**, ampliado con mejoras para explorar.
 
 La planificación de caminos sobre el mapa es el objeto de la práctica A3 y queda fuera del alcance de esta.
+
+Vídeo de una ejecución completa: <https://youtu.be/jkASDbWPeQ8> (sec. 7).
 
 ## 2. Entorno y restricciones
 - CoppeliaSim 4.10 Edu, escena `scenes/pioneer-lidar-hokuyo.ttt` (10 × 5 m, figura 1), cliente Python mediante la ZMQ Remote API (paquete `core` del repositorio de la asignatura).
@@ -166,7 +168,7 @@ Cada decisión se tomó con una prueba en CoppeliaSim (sec. 7) y se apoya en el 
 | Odometría por encoders | Lo impone la restricción de la asignatura. El modelo del P3DX con (ω_r, ω_l) está en las diapositivas y es mejor que integrar las velocidades ordenadas, que ignoran la dinámica y los choques | Diap. 3.3-28/32; 3.2-20/24 (deriva) |
 | Mapa probabilístico log-odds | Lo pide el enunciado (probabilidad por celda, prior 0.5); en log-odds, la regla de Bayes es una suma | Enunciado; diap. 3.1-11, 3.3-2/6; Thrun cap. 9 |
 | Ocupada en el impacto, libres en el rayo; recorte a [−5, 5] | Regla de impactos y fallos de Cartographer; el recorte evita saturar las celdas y permite corregirlas | Diap. 3.4-5/6 |
-| Celdas de 5 cm | Resolución de Cartographer; con 10 cm las paredes salen escalonadas (`a5_res010`) | Diap. 3.4-1, 3.1-8; figura 9 |
+| Celdas de 5 cm | Resolución de Cartographer; con 10 cm las paredes salen escalonadas (`a5_res010`) | Diap. 3.4-1, 3.1-8; figura 8 |
 | Solo el Hokuyo | Publica los haces sin impacto (espacio libre); el SICK los descarta | Sec. 2.1 |
 | Corrección de deriva: scan matching contra el mapa + EKF | Sin ella, paredes dobles (`prueba1`, `a5_nocorr`); con ella, paredes simples (`prueba2_corr`) | Diap. 3.3-21, 3.4-7; Thrun §6.4; Olson 2009; figura 2 |
 | Corregir en cada barrido | Con un umbral de mejora del 5 % solo se corrigieron 12 de 2292 barridos y volvieron las paredes dobles (`a5_gain5`) | Diap. 3.4-7 (Cartographer alinea cada barrido); figura 3 |
@@ -220,7 +222,7 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 ## 7. Pruebas y resultados
 Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-hokuyo.ttt` (10 × 5 m, tres zonas separadas por tabiques), en modo síncrono, con el robot en su pose inicial de la escena. Se usó la semilla 1 salvo que se indique otra cosa. Cada ejecución guarda en `maps/<nombre>/` el mapa, la trayectoria, `map.json` con los parámetros y métricas, y capturas cada 30 s.
 
-**Tabla de resultados** (`maps/report/tabla_resultados.md`; mosaico con todos los mapas en la figura 11):
+**Tabla de resultados** (`maps/report/tabla_resultados.md`):
 
 | Ejecución | Mejoras | Corrección | Semilla | Celda (m) | l_occ / l_free | Alcance ocupado | Vuelta completa | Fin | t sim (s) | Área (m²) | t al 90 % (s) | Recorrido (m) | Cambios de pared (int./ext.) | Barridos corregidos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -248,7 +250,7 @@ Pruebas, en el orden en que se hicieron:
 2. **Con corrección (`prueba2_corr`).** Misma trayectoria; paredes simples y nítidas, y vueltas superpuestas (figura 2). → La corrección funciona. El robot sigue atrapado en la isla. → Mejora 5.
 3. **Mejora 5 (`prueba3_alterna`, `prueba4_alterna`).** El robot deja la isla y recorre el contorno exterior y todas las zonas (figura 6). En la primera versión volvía a engancharse a la misma pared tras cambiar (t = 349 s); con el giro hasta tener el frente libre, cambia a otra (t = 362 s). `prueba4_alterna` fue el primer mapa definitivo, pero la evaluación contra la escena (sec. 7.1) mostró paredes dobles: un 11 % de celdas fantasma.
 4. **Sin corrección con el controlador final (`a5_nocorr`).** Vuelven las paredes dobles. → La corrección es necesaria también con la mejora 5.
-5. **Celdas de 0.10 m (`a5_res010`, figura 9).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
+5. **Celdas de 0.10 m (`a5_res010`, figura 8).** Mapa más basto, con paredes de 10 cm escalonadas. → Se mantienen los 5 cm.
 6. **l_occ / l_free = 1.2 / −0.6 (`a5_locc12`).** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
 7. **Corrección solo si mejora un 5 % (`a5_gain5`).** Solo 12 barridos corregidos y paredes dobles. → Se corrige en cada barrido (sec. 3.1).
 8. **Otra semilla (`a5_seed2`).** Otro recorrido (empieza en el contorno exterior) y un mapa igual de completo. → El resultado no depende de una semilla concreta.
@@ -256,7 +258,9 @@ Pruebas, en el orden en que se hicieron:
 9. **Alcance de 3 m para marcar ocupado (`b1_alcance3`, misma semilla que `prueba4_alterna`).** Comparado sobre los mismos datos (sec. 7.2), las celdas fantasma bajan, pero los rayos lejanos borran paredes. → Margen de 0.3 m y no rebajar celdas ocupadas (sec. 4.2).
 10. **Semilla 2 y vuelta completa por giro acumulado (`b2_alcance3_seed2`, 360°; `b3_vuelta396_seed2`, 396°).** El robot no vuelve al pasillo (sec. 5.6). → Cierre de la vuelta por posición.
 11. **Cierre de vuelta por posición (`b4_cierre_vuelta_seed2`).** Recorre toda la escena y cierra una vuelta exterior y otra a la isla central. → Criterio de parada.
-12. **Configuración final (`c2_final_seed2`).** Todo lo anterior, con el margen de 0.1 m. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas.** **Es el mapa definitivo** (`maps/final/`, figuras 1 y 8).
+12. **Configuración final (`c2_final_seed2`).** Todo lo anterior, con el margen de 0.1 m. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas.** **Es el mapa definitivo** (`maps/final/`, figuras 1 y 9).
+
+**Vídeo** (<https://youtu.be/jkASDbWPeQ8>): una ejecución completa con la configuración final y la semilla 2, con CoppeliaSim y el mapa en construcción a la vez. Para acortar la grabación, el robot va al triple de velocidad y termina a los 225 s simulados; el recorrido y el mapa son prácticamente los del mapa final.
 
 ### 7.1 Evaluación contra la escena
 El área conocida no sirve para juzgar el mapa (ver abajo), así que cada mapa se compara con la vista cenital de la escena (`scripts/a2_evaluate.py`). Es una evaluación posterior, sobre los ficheros guardados: no se ejecuta durante la simulación y no usa la pose del robot. El mapa se registra sobre la vista cenital con una transformación rígida, maximizando el mismo *likelihood field* del scan matching. Se mide:
@@ -298,7 +302,7 @@ Evidencias: `docs/evidencias/paso1_alcance_ocupado/` (semilla 1, con el origen d
 - Con el margen, las celdas fantasma también desaparecen. El scan matching alinea contra las paredes del propio mapa: si se borran paredes buenas, la pose se corrige peor y se crean copias desplazadas. Es el acoplamiento entre localización y mapa propio del SLAM.
 - La cobertura de la semilla 1 queda en el 90 % porque con ese recorrido el robot nunca entra en una de las habitaciones: sus paredes siempre quedan a más de 3 m.
 
-**Sobre el área conocida:** en todas las ejecuciones con corrección satura en ≈ 52 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo las ejecuciones sin corrección siguen creciendo después (figura 10): esa área de más es mapa duplicado fuera de la escena. En esta escena la cobertura mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital.
+**Sobre el área conocida:** en todas las ejecuciones con corrección satura en ≈ 52 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo las ejecuciones sin corrección siguen creciendo después (figura 10): esa área de más es mapa duplicado fuera de la escena. En esta escena la cobertura mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital. La figura 11 reúne los mapas de todas las ejecuciones.
 
 Figuras:
 - **Figura 1:** vista cenital de la escena (`docs/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`, copia de `c2_final_seed2`), con su evaluación (`docs/evidencias/completo/evaluacion_c2_final_seed2.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
@@ -308,8 +312,8 @@ Figuras:
 - **Figura 5:** alcance de 3 m, sin y con margen, sobre los mismos datos (`docs/evidencias/paso1_alcance_ocupado/evaluacion_b1_alcance_inf.png`, `evaluacion_b1_alcance3.png` y `evaluacion_b1_margen03.png`).
 - **Figura 6:** mejoras 1–4 frente a la mejora 5 y otra semilla (`docs/evidencias/mejora5_cambiar_de_pared/mapas.png`).
 - **Figura 7:** recorrido con la vuelta por giro acumulado (396°) y por cierre de posición (`docs/evidencias/mejora5_cierre_vuelta/evaluacion_b3_vuelta396_seed2.png` y `evaluacion_b4_cierre_vuelta_seed2.png`; trayectoria de azul, al inicio, a rojo, al final).
-- **Figura 8:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 120, 480 y 630 s).
-- **Figura 9:** celdas de 0.05 y 0.10 m y l_occ/l_free agresivos (`docs/evidencias/parametros_mapa/mapas.png`).
+- **Figura 8:** celdas de 0.05 y 0.10 m y l_occ/l_free agresivos (`docs/evidencias/parametros_mapa/mapas.png`).
+- **Figura 9:** evolución del mapa final, 3–4 imágenes de `maps/final/snapshots/` (p. ej. t = 30, 120, 480 y 630 s).
 - **Figura 10:** curva de cobertura (`maps/report/cobertura.png`).
 - **Figura 11:** mosaico de mapas (`maps/report/mapas.png`).
 - La vista cenital se regenera con `python scripts/a2_scene_topview.py`.

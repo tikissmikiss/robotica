@@ -17,12 +17,12 @@
    ```
    CoppeliaSim no hace falta para la memoria. Todas las figuras y tablas están en el repositorio y se regeneran sin él (punto 4).
 2. **Mapa definitivo para la A3:** `maps/final/`, copia de `maps/c2_final_seed2` (paso 7 de 0.3). Contra la escena da 99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas (D8).
-3. **Memoria:** el borrador está completo, sin huecos `[PENDIENTE]`. Falta:
+3. **Memoria:** generada el 19/12 (noche) en `memoria/`, en Word (`.docx`) y PDF (46 páginas, unas 25 de texto y el resto del apéndice de código). Sale del borrador `docs/MEMORIA_BORRADOR.md`, con portada en el formato de la A1, índice y las 11 figuras con pie, numeradas por orden de aparición. El generador **no está en el repositorio** (decisión del usuario): a partir de aquí, los cambios se hacen directamente en el Word, o en el borrador y a mano en el Word. Falta:
    - revisar la propuesta de conclusiones (sec. 8);
-   - pasarlo a Word o Google Docs con el formato de la memoria de la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`);
-   - insertar las 11 figuras (lista al final de la sec. 7 del borrador, numeradas por orden de aparición);
-   - verificar las referencias (sec. 9) y añadir el apéndice de código.
-   - **Regla:** la memoria no menciona el simulador falso.
+   - abrir el Word, actualizar el índice si no lo hace solo y exportar el PDF definitivo desde Word;
+   - verificar las referencias (sec. 9).
+   - **Regla:** la memoria no menciona el simulador falso ni las pruebas de velocidad.
+   - **Vídeo:** <https://youtu.be/jkASDbWPeQ8>, enlazado en las secciones 1 y 7. Se grabó con la configuración final, la semilla 2 y `--speed-scale 3`, para acortarlo. Con esa velocidad, el mapa es idéntico celda a celda al de una prueba sin dibujar la escena (99.7 / 0.1 / 98.0). Las pruebas de velocidad (×2, ×3, ×4 y ×6; falla con ×6) están fuera del repositorio, en `results/velocidad/` de este equipo.
 4. **Dónde está cada cosa:**
    - Historia de cada decisión, con su evidencia: D5 (controlador; mejora 5 con el cierre de vuelta y el criterio de parada), D7 (corrección de deriva) y **D8 (paredes dobles: diagnóstico, modelo del sensor, borrado de paredes)**. Tabla de justificaciones: 11.1.
    - Figuras: `docs/evidencias/<tema>/` (`evaluacion.md` + una figura por mapa) y `maps/report/` (tabla general, cobertura y mosaico). Las de `docs/evidencias/fakesim/` no van en la memoria.

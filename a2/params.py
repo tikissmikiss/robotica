@@ -94,6 +94,9 @@ WALL_FOUND_FRONT = 0.5       # m  } AVANZAR -> SEGUIR_PARED si hay un obstáculo
 WALL_FOUND_SIDE = 0.25       # m  } delante o a un lado a menos de esto
 MAX_LINEAR_ACCEL = 0.3       # m/s²   } suavizado: lo que pueden cambiar por
 MAX_ANGULAR_ACCEL = 1.5      # rad/s² } segundo la velocidad lineal y la de giro
+SPEED_SCALE = 1.0            # --speed-scale k: el mismo controlador a cámara
+                             # rápida (velocidades ×k, aceleraciones ×k², tiempos
+                             # ÷k; ver Controller.step). 1 = el del mapa final
 # Vuelta completa siguiendo una pared (mejora 5): se cambia de pared cuando
 # el robot vuelve al punto donde empezó a seguirla (odometría corregida),
 # tras alejarse de él, con un giro acumulado de casi una vuelta. El signo del

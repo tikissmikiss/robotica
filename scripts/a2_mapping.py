@@ -87,6 +87,10 @@ def parse_args(args=None):
                    default=True,
                    help='terminar al cerrar una vuelta a una pared interior y '
                         'otra al contorno exterior (en cualquier orden)')
+    p.add_argument('--speed-scale', type=float, default=params.SPEED_SCALE,
+                   help='factor de velocidad: el mismo controlador a cámara '
+                        'rápida (velocidades ×k, aceleraciones ×k², tiempos '
+                        '÷k), para ver si el mapa sigue siendo fiable')
     p.add_argument('--max-time', type=float, default=600.0,
                    help='tiempo máximo de simulación (s)')
     p.add_argument('--snapshot', type=float, default=30.0,
@@ -129,7 +133,8 @@ def main(args=None):
     mapper = LidarMapper(grid, a.lidar_order, matcher, a.occ_max_range,
                          a.far_margin, a.far_keep_occupied, a.hit_margin)
     controller = Controller(seed=a.seed, loop_closure=a.loop_closure,
-                            loop_turn=math.radians(a.wall_loop_turn))
+                            loop_turn=math.radians(a.wall_loop_turn),
+                            speed_scale=a.speed_scale)
     raw_log = RawLog() if a.raw_log else None
 
     # Ctrl+C solo activa una bandera que el bucle mira entre pasos. Si

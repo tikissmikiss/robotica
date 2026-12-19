@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop criterion: the run ends after closing one loop around an interior wall and one around the outer boundary (`--stop-after-loops`)
 - `a2_mapping.py --no-render` disables the CoppeliaSim scene rendering during the run (much lower CPU load)
 - `a2_calibrate_lidar.py` measures the hit accuracy on a straight wall
+- `a2_mapping.py --speed-scale k`: the same controller in fast motion (speeds ×k, accelerations ×k², times ÷k), for demo videos; the map stays reliable up to k = 4 in CoppeliaSim and fails at k = 6 (scan matching window exceeded). The default, 1, is the final map configuration
 
 ### Fixed
 
