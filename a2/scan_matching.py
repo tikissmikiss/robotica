@@ -5,7 +5,7 @@ Corrección de la deriva de la odometría, fase 3 (docs/PLAN_A2.md, D7 y 0.5):
 alinear cada barrido del lidar con el mapa construido hasta ese momento,
 antes de integrarlo.
 
-Es el scan matching de Cartographer (diap. 3.4-7, Hess et al., 2016),
+Es el scan matching de Cartographer (Hess et al., 2016),
     argmin_ξ Σ_k (1 - S(T_ξ h_k))²,
 resuelto con una búsqueda correlativa en dos niveles (Olson, ICRA 2009):
 se prueban todas las poses de una rejilla pequeña alrededor de la odometría
@@ -20,7 +20,7 @@ con D la distancia (m) a la celda ocupada más cercana del mapa
 (cv2.distanceTransform), interpolada bilinealmente entre celdas para que la
 puntuación varíe de forma continua con la pose.
 
-La pose obtenida es la medida z del EKF de a2/odometry.py (diap. 3.3-21).
+La pose obtenida es la medida z del EKF de a2/odometry.py.
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).

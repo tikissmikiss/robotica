@@ -22,6 +22,7 @@
    - abrir el Word, actualizar el índice si no lo hace solo y exportar el PDF definitivo desde Word;
    - verificar las referencias (sec. 9).
    - **Regla:** la memoria no menciona el simulador falso ni las pruebas de velocidad, salvo la del vídeo (×3).
+   - **Regla** (decisión del usuario, 19/12, noche): la memoria no cita las diapositivas ni usa expresiones como «lo visto en clase» o «en la asignatura». Se nombra el algoritmo y, si hace falta, su fuente original (sec. 9 de la memoria: Thrun et al., Hess et al., Siegwart et al., Olson, Brooks, Arkin, Lumelsky y Stepanov…). Las referencias a diapositivas de este plan son solo internas.
    - **Vídeo:** <https://youtu.be/jkASDbWPeQ8>, enlazado en las secciones 1 y 7. Se grabó con la configuración final, la semilla 2 y `--speed-scale 3`. La memoria lo presenta como la comprobación de que el mapeado sigue siendo fiable con el robot más rápido (decisión del usuario), con la evidencia en `docs/evidencias/video_x3/`: el mapa es idéntico celda a celda al de la prueba a ×3 sin dibujar la escena (99.7 / 0.1 / 98.0) y el rumbo corregido sube de 3.5 a 14.7 rad. Las demás pruebas de velocidad (×2, ×4 y ×6; falla con ×6) no van en la memoria y están fuera del repositorio, en `results/velocidad/` de este equipo.
 4. **Dónde está cada cosa:**
    - Historia de cada decisión, con su evidencia: D5 (controlador; mejora 5 con el cierre de vuelta y el criterio de parada), D7 (corrección de deriva) y **D8 (paredes dobles: diagnóstico, modelo del sensor, borrado de paredes)**. Tabla de justificaciones: 11.1.

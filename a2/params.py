@@ -36,7 +36,7 @@ OCC_MAX_RANGE = 3.0          # m: solo los impactos más cercanos marcan la
                              # el rayo. Un error de rumbo de 2° desplaza un
                              # impacto a 5 m unos 17 cm: así se dibujaban las
                              # paredes dobles (docs/PLAN_A2.md, D7, paso 1).
-                             # Como el máximo de Cartographer (diap. 3.4-7).
+                             # Como el max_range de Cartographer.
                              # Infinito = sin límite (lo anterior al 19/12)
 HIT_FREE_MARGIN = 0.1        # m: el rayo de un impacto (cercano) libera hasta
                              # este margen antes del impacto: es el grosor de
@@ -80,7 +80,7 @@ MATCH_MIN_GAIN = 0.0         # corregir solo si la puntuación mejora la de la
 MATCH_MIN_OCCUPIED = 200     # celdas ocupadas mínimas en el mapa para alinear
 MATCH_MIN_HITS = 50          # impactos mínimos en el barrido
 MATCH_MAX_POINTS = 240       # impactos usados como mucho (submuestreo)
-# EKF (diap. 3.3-21). Ruido de los encoders: la varianza del giro de cada
+# EKF (Thrun et al., cap. 3). Ruido de los encoders: la varianza del giro de cada
 # rueda crece con lo que gira, Q = diag(k|Δφ_r|, k|Δφ_l|), en rad².
 EKF_WHEEL_NOISE = 0.002      # k, rad² por rad girado
 EKF_MEASUREMENT_STD = (0.03, 0.03, 0.02)   # m, m, rad: R del scan matching
