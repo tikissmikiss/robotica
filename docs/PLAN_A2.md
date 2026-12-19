@@ -413,6 +413,8 @@ Línea base de todas las ejecuciones anteriores: `docs/evidencias/evaluacion_lin
 
   Atribución por tipo de rayo: segunda tabla de `docs/evidencias/borrado_paredes/evaluacion.md` (la calcula `a2_replay.py`). El borrado no desaparece del todo: quedan los rayos rasantes cercanos y los haces sin impacto. Las paredes más persistentes no conservan más copias fantasma (2 → 3 celdas).
 
+**Paso 3 (cierre de bucles con un grafo de poses): no se hace (19/12, decisión del usuario).** Con los pasos 1 y 2 y el recorrido nuevo, el mapa final ya no tiene paredes dobles (0 celdas fantasma), y el usuario está satisfecho con él. Queda como mejora propuesta en la memoria (sec. 8).
+
 **Recorrido (mejora 5, ver D5).** Con la semilla 2 el robot no volvía al pasillo. El margen del 10 % en el giro no cambió nada y se pasó al cierre de vuelta por posición, más el criterio de parada. Evidencias: `docs/evidencias/mejora5_cierre_vuelta/`.
 
 ## 5. Dependencias

@@ -300,7 +300,7 @@ Figuras:
 
 **Mejoras propuestas:**
 - exploración dirigida por el mapa (fronteras con planificación de caminos), que corresponde a la A3;
-- SLAM con cierre de bucles (Graph SLAM o Cartographer, diap. 3.2/3.4);
+- SLAM con cierre de bucles (Graph SLAM o Cartographer, diap. 3.2/3.4). Al volver a una zona ya vista, se alinearía el barrido con el mapa de entonces en una ventana amplia, y la restricción resultante se añadiría a un grafo con las poses de los barridos. Optimizar el grafo y reconstruir el mapa con las poses corregidas eliminaría el error acumulado, en vez de evitar que se escriba como hacen los ajustes del modelo del sensor. Con los datos en bruto que ya guarda cada ejecución, se podría hacer después de la simulación, sin repetirla;
 - fusión de los sónares en el mapa (modelo de Moravec y Elfes);
 - mapa de costes con la distancia a los obstáculos (brushfire, diap. 3.1-52) para la A3.
 
