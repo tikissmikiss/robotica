@@ -73,7 +73,7 @@ Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hast
 $$\sum_k \left(1 - S(T_\xi\, h_k)\right)^2,$$
 donde $h_k$ son los extremos de los haces con impacto, que $T_\xi$ lleva al marco del mapa con la pose $\xi$:
 - **Puntuación $S$** (*likelihood field*, Thrun et al., §6.4): $S = \exp(-D^2/2\sigma^2)$, con $D$ la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y $\sigma = 5$ cm.
-- **Búsqueda correlativa en dos niveles** (Olson, 2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
+- **Búsqueda correlativa en dos niveles**, basada en la de Olson (2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
 - El resultado se acepta en cada barrido, salvo que haya pocos datos para alinear (menos de 200 celdas ocupadas en el mapa o de 50 impactos en el barrido) o que la puntuación media sea menor de 0.3 (encaje no fiable).
 
 La pose alineada es la medida $z$ de un **filtro de Kalman extendido** (EKF) cuya predicción es la propia odometría. Con $\mu$ la pose estimada y $\Sigma$ su covarianza:
@@ -368,10 +368,10 @@ Se ha usado como referencia, sin copiarlo literalmente:
 
 [Si finalmente se copia código, indicar origen y propósito.]
 
-**Referencias** (verificar los datos):
-- W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". ICRA 2016.
-- E. Olson. "Real-time correlative scan matching". ICRA 2009.
-- S. Thrun, W. Burgard, D. Fox. *Probabilistic Robotics*. MIT Press, 2005.
+**Referencias:**
+- W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". IEEE International Conference on Robotics and Automation (ICRA), Estocolmo, 2016, págs. 1271–1278. doi:10.1109/ICRA.2016.7487258.
+- E. Olson. "Real-time correlative scan matching". IEEE International Conference on Robotics and Automation (ICRA), Kobe, 2009, págs. 4387–4393. doi:10.1109/ROBOT.2009.5152375.
+- S. Thrun, W. Burgard, D. Fox. *Probabilistic Robotics*. MIT Press, 2005. ISBN 978-0-262-20162-9. Citados: §6.4, *likelihood fields*, págs. 169–174; tabla 9.2, modelo inverso del sensor, pág. 288.
 
 ## Apéndice: código fuente
 [Incluir como texto, en este orden:
