@@ -211,7 +211,7 @@ Todos están en `a2/params.py`. Los que tienen argumento también se pueden camb
 | Alcance de los impactos que marcan ocupado | 3 m | `OCC_MAX_RANGE` (`--occ-max-range`) |
 | Rayo libre: margen antes de un impacto cercano / lejano | 0.1 m / 0.3 m | `HIT_FREE_MARGIN` (`--hit-margin`) / `FAR_HIT_FREE_MARGIN` (`--far-margin`) |
 | Los rayos lejanos no rebajan celdas ocupadas | sí | `FAR_HIT_KEEP_OCCUPIED` (`--far-keep-occupied`) |
-| Distancia a la pared (A1) | 0.25 m | `a1_wall_follow()` en `a2/controller.py` |
+| Distancia a la pared (A1) | 0.25 m | `wall_follow_left()` en `a2/controller.py` |
 | Velocidad en AVANZAR | 0.15 m/s | `FORWARD_SPEED` |
 | Vagar: giro máximo / cada cuánto | ±0.3 rad/s / 2–5 s | `WANDER_TURN_MAX` / `WANDER_PERIOD` |
 | Pared encontrada (delante / lateral) | < 0.5 m / < 0.25 m | `WALL_FOUND_FRONT` / `WALL_FOUND_SIDE` |

@@ -205,8 +205,8 @@ class Controller:
 
     def _follow_wall(self, sonar):
         if self.side == LEFT:
-            return a1_wall_follow_left(sonar)
-        return a1_wall_follow_right(sonar)
+            return wall_follow_left(sonar)
+        return wall_follow_right(sonar)
 
     def _go_to(self, state, t):
         old = self.label
@@ -242,16 +242,16 @@ def _clamp(x, limit):
     return max(-limit, min(limit, x))
 
 
-def a1_wall_follow_right(sonar):
+def wall_follow_right(sonar):
     '''Seguir la pared DERECHA (sónares 7 y 6): se refleja la lectura (el
-    sónar i pasa a ser el 7 - i), se aplica a1_wall_follow_left y se
+    sónar i pasa a ser el 7 - i), se aplica wall_follow_left y se
     intercambian las ruedas.'''
     mirrored = [sonar[7 - i] for i in range(8)]
-    w_r, w_l = a1_wall_follow_left(mirrored)
+    w_r, w_l = wall_follow_left(mirrored)
     return w_l, w_r
 
 
-def a1_wall_follow_left(sonar):
+def wall_follow_left(sonar):
     '''Seguir la pared IZQUIERDA (sónares 0 y 1) a unos 0.25 m.
 
     get_sonar() devuelve 1.0 cuando no detecta nada, así que la condición

@@ -11,7 +11,7 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
 - El código de la A2 está en el paquete `a2/`, registrado en `pyproject.toml`; si cambia la lista de paquetes, hay que repetir `pip install -e .`.
   - Todos los parámetros ajustables están en `a2/params.py`. El mapa de ficheros está en la sección 6 de `docs/PLAN_A2.md`.
   - **Sin planificación de caminos** (A*, fronteras con objetivo, seguimiento de caminos): es la tarea de la práctica A3 (D6 del plan).
-  - El controlador está en `a2/controller.py`: la A1 sin cambios (`a1_wall_follow`) dentro de una máquina de estados (`Controller`). Las mejoras se añaden de una en una, probándolas con el simulador falso y anotándolas en D5 del plan.
+  - El controlador está en `a2/controller.py`: la A1 sin cambios (`wall_follow_left`, y su reflejo `wall_follow_right`) dentro de una máquina de estados (`Controller`). Las mejoras se añaden de una en una, probándolas con el simulador falso y anotándolas en D5 del plan.
   - **Prima la legibilidad**: nombres descriptivos y documentación breve. `a2/controller.py` empieza con la tabla de estados y transiciones; mantenla al día.
   - **Los comentarios, docstrings y textos de `--help` solo documentan el funcionamiento y el uso**: qué hace, entradas y salidas, unidades y cómo se ejecuta.
     - Nada de decisiones de diseño, historia ni referencias (artículos, secciones del plan, carpetas de `maps/` o fechas): eso va en `docs/PLAN_A2.md`.

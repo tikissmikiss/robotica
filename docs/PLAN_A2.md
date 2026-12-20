@@ -245,7 +245,7 @@ El enunciado permite añadir el código como apéndice y dice que se pueden pedi
 - Permitido: **encoders** (`sim.getJointPosition` de los motores), las velocidades ordenadas, el **lidar** (en marco del sensor o del robot) y `sim.getSimulationTime()`. En general, cualquier cosa salvo la posición del robot.
 - Escena de prueba: **solo `scenes/pioneer-lidar-hokuyo.ttt`**. El usuario decidió el 18/12 usar un único lidar; ver D0.
 - Basarse en las **diapositivas** de `slides/`. Usar los repositorios externos (PythonRobotics) solo como apoyo.
-- Controlador base: el entregado en la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`). Está copiado sin cambios en `a2/controller.py` como `a1_wall_follow()`:
+- Controlador base: el entregado en la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`). Está copiado sin cambios en `a2/controller.py` como `wall_follow_left()`:
   ```python
   def avoid(readings):              # seguimiento de la pared IZQUIERDA (sónares 0 y 1)
       front = min(readings[2:6]); front_left = readings[1]; left = readings[0]
@@ -318,7 +318,7 @@ Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda e
 - Además, `map.json` con métricas y `snapshots/` con capturas del mapa cada 30 s, que sirven como figuras para la memoria (`a2/run_recorder.py`).
 
 ### D5. Controlador: el de la A1, ampliado poco a poco (diap. 2.1)
-- **Estado (18/12):** `a2/controller.py` contiene el controlador de la A1 sin cambios (`a1_wall_follow`), su reflejo para la pared derecha (`a1_wall_follow_right`) y las mejoras (`Controller`, abajo). La A1 sigue la pared izquierda con los sónares 0 y 1 y gira a la derecha si el frente está a menos de 0.25 m. El mapeo se hace en cada paso, independiente del controlador (`LidarMapper`).
+- **Estado (18/12):** `a2/controller.py` contiene el controlador de la A1 sin cambios (`wall_follow_left`), su reflejo para la pared derecha (`wall_follow_right`) y las mejoras (`Controller`, abajo). Hasta el 20/12 se llamaban `a1_wall_follow_left` y `a1_wall_follow_right`. La A1 sigue la pared izquierda con los sónares 0 y 1 y gira a la derecha si el frente está a menos de 0.25 m. El mapeo se hace en cada paso, independiente del controlador (`LidarMapper`).
 - **Comportamiento de la A1 pura** (simulador falso, semilla 4, 400 s): el robot gira en círculos de ≈ 0.22 m de radio en el punto de salida y el mapa se queda en 33.9 m², lo que el lidar ve desde allí.
   - Causa: la rama "sin pared" de la A1 (`min(front_left, left) > 1.0`) nunca se ejecuta, porque `get_sonar()` devuelve como máximo 1.0 (`SONAR_MAX` en `core/p3dx.py`).
   - Sin pared actúa la corrección proporcional con error 0.75: w_r = 1.75 y w_l = 0.25 rad/s, es decir, v ≈ 0.10 m/s y ω ≈ 0.44 rad/s.
@@ -333,7 +333,7 @@ Implementado en `a2/map_io.py` (`save_map`/`load_map`). Cada ejecución guarda e
      - Resultado con `AVANZAR` recto y siempre por la izquierda (simulador falso, 400 s): **33.9 → 74.0 m²**, 0 choques. Desde t ≈ 150 s repetía el perímetro de las dos habitaciones de la derecha: la habitación grande se veía con el lidar, pero el robot no entraba.
   2. **Vagar en `AVANZAR`** (el usuario lo llama "deriva"; no confundir con la deriva de la odometría). Esquema *wander/noise*, diap. 2.1-13/18. Avanza a 0.15 m/s (`FORWARD_SPEED`) y cada 2–5 s (`WANDER_PERIOD`, al azar) elige un giro al azar en ±0.3 rad/s (`WANDER_TURN_MAX`). La pared a la que llega, y por tanto el recorrido, cambia con cada ejecución.
   3. **Seguir la pared por el lado más cercano.** Al encontrar la pared se elige el lado con el obstáculo más cerca: sónares 0–3 (izquierda) frente a 4–7 (derecha); en caso de empate, la izquierda, como la A1.
-     - La A1 por la derecha es `a1_wall_follow_right`: refleja los sónares (i → 7 − i), aplica la A1 sin cambios e intercambia las ruedas.
+     - La A1 por la derecha es `wall_follow_right`: refleja los sónares (i → 7 − i), aplica la A1 sin cambios e intercambia las ruedas.
      - Así no tiene que dar la vuelta para poner a su izquierda una pared que encuentra a la derecha.
   4. **Suavizar los giros y la velocidad** (pendiente de la memoria de la A1; añadida por decisión del usuario el 18/12, sin probar). La A1 salta de golpe de avanzar (1.0, 1.0) a girar casi parado (−0.8, +0.3), y esos saltos hacen patinar las ruedas en el robot real y aumentan la deriva de la odometría.
      - `Controller._smooth` convierte la orden de cualquier estado a (v, ω) y limita cuánto cambian por segundo: 0.3 m/s² (`MAX_LINEAR_ACCEL`) y 1.5 rad/s² (`MAX_ANGULAR_ACCEL`). Se limitan v y ω, y no cada rueda, para que un giro se suavice sin cambiar de sentido.
@@ -464,7 +464,7 @@ Prima la legibilidad: un fichero por tema (sin fragmentar de más), nombres desc
 | `a2/occupancy_grid.py` | `OccupancyGrid`: log-odds, trazado de rayos y máscaras libre/ocupado/desconocido (D3) |
 | `a2/map_io.py` | `save_map`/`load_map` (npz y png; D4) e imágenes del mapa con la trayectoria |
 | `a2/run_recorder.py` | `RunRecorder`: trayectoria, curva de cobertura, capturas, vista en vivo y `map.json` |
-| `a2/controller.py` | Controlador: la A1 sin cambios (`a1_wall_follow`) y las mejoras (`Controller`, máquina de estados con su tabla al principio; D5) |
+| `a2/controller.py` | Controlador: la A1 sin cambios (`wall_follow_left`, y `wall_follow_right` para la pared derecha) y las mejoras (`Controller`, máquina de estados con su tabla al principio; D5) |
 | `scripts/a2_mapping.py` | Bucle principal (D1): encoders → odometría → mapa → controlador → ruedas |
 | `scripts/a2_calibrate_lidar.py` | FOV, orden de los haces y comparación con los sónares (sección 0.3) |
 | `scripts/a2_fakesim.py` | Simulador 2D falso para depurar sin CoppeliaSim |
