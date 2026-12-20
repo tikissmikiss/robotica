@@ -72,7 +72,7 @@ Integrar los encoders es preferible a integrar las velocidades ordenadas: mide e
 Antes de integrar cada barrido en el mapa, se alinea con el mapa construido hasta ese momento. Es el *scan matching* de Cartographer (Hess et al., 2016), que busca la pose $\xi$ que minimiza
 $$\sum_k \left(1 - S(T_\xi\, h_k)\right)^2,$$
 donde $h_k$ son los extremos de los haces con impacto, que $T_\xi$ lleva al marco del mapa con la pose $\xi$:
-- **Puntuación $S$** (*likelihood field*, Thrun et al., §6.4): $S = \exp(-D^2/2\sigma^2)$, con $D$ la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y $\sigma = 5$ cm.
+- **Puntuación $S$** (*likelihood field*; Thrun et al., 2005, §6.4): $S = \exp(-D^2/2\sigma^2)$, con $D$ la distancia del extremo del haz a la celda ocupada más cercana del mapa (transformada de distancia de OpenCV, interpolada bilinealmente) y $\sigma = 5$ cm.
 - **Búsqueda correlativa en dos niveles**, basada en la de Olson (2009): todas las poses de una rejilla de ±10 cm (pasos de 2.5 cm) y ±3° (pasos de 0.5°) alrededor de la odometría (1053 poses), y después una rejilla fina de ± medio paso alrededor de la mejor (pasos de 0.5 cm y 0.1°). Se usan como mucho 240 impactos por barrido; cuesta unos 27 ms.
 - El resultado se acepta en cada barrido, salvo que haya pocos datos para alinear (menos de 200 celdas ocupadas en el mapa o de 50 impactos en el barrido) o que la puntuación media sea menor de 0.3 (encaje no fiable).
 
@@ -115,7 +115,7 @@ La probabilidad se recupera como $p = 1 - 1/(1 + e^{l})$. Una celda se considera
 **Ajustes del modelo del sensor.** Se añadieron al evaluar los mapas contra la escena real (sec. 7.1), y cada uno corrige un defecto medido:
 - **Solo los impactos a menos de 3 m marcan ocupado** (`OCC_MAX_RANGE`), como hace Cartographer con su alcance máximo (`max_range`): los puntos más lejanos solo se insertan como espacio libre. Un error de rumbo desplaza el impacto en proporción a la distancia: 2° a 5 m son 17 cm. Las paredes vistas de lejos con un rumbo algo equivocado quedaban escritas para siempre y, al pasar cerca, se dibujaban otra vez en su sitio (paredes dobles, figura 4). El lidar no era la causa: sobre un muro recto, sus impactos se desvían menos de 2 cm incluso a 5 m (sec. 2.1).
 - **Los rayos de esos impactos lejanos solo liberan** hasta 0.3 m antes del impacto, y nunca rebajan una celda que ya está ocupada. Sin esto, borraban las paredes que se habían marcado de cerca (figura 5): faltaba el $+l_\mathrm{occ}$ del impacto que compensaba la resta del rayo. Los rayos casi rasantes atraviesan la pared mucho antes del impacto, así que el margen solo no bastaba. Una medida lejana, menos fiable, no debe borrar lo que escribió una cercana.
-- **El rayo de un impacto cercano libera hasta 0.1 m antes del impacto.** Es el grosor de obstáculo $\alpha/2$ del modelo inverso del sensor (Thrun et al., tabla 9.2). Con un grosor de una sola celda, un error de pose de una celda bastaba para que el rayo cruzara a veces la celda de la superficie y la borrara.
+- **El rayo de un impacto cercano libera hasta 0.1 m antes del impacto.** Es el grosor de obstáculo $\alpha/2$ del modelo inverso del sensor (Thrun et al., 2005, tabla 9.2). Con un grosor de una sola celda, un error de pose de una celda bastaba para que el rayo cruzara a veces la celda de la superficie y la borrara.
 
 El scan matching sí usa todos los impactos, también los lejanos, porque son los que mejor fijan el giro.
 
@@ -369,9 +369,9 @@ Se ha usado como referencia, sin copiarlo literalmente:
 [Si finalmente se copia código, indicar origen y propósito.]
 
 **Referencias:**
-- W. Hess, D. Kohler, H. Rapp, D. Andor. "Real-time loop closure in 2D LIDAR SLAM". IEEE International Conference on Robotics and Automation (ICRA), Estocolmo, 2016, págs. 1271–1278. doi:10.1109/ICRA.2016.7487258.
-- E. Olson. "Real-time correlative scan matching". IEEE International Conference on Robotics and Automation (ICRA), Kobe, 2009, págs. 4387–4393. doi:10.1109/ROBOT.2009.5152375.
-- S. Thrun, W. Burgard, D. Fox. *Probabilistic Robotics*. MIT Press, 2005. ISBN 978-0-262-20162-9. Citados: §6.4, *likelihood fields*, págs. 169–174; tabla 9.2, modelo inverso del sensor, pág. 288.
+- Hess, W., Kohler, D., Rapp, H. y Andor, D. (2016). Real-time loop closure in 2D LIDAR SLAM. En *2016 IEEE International Conference on Robotics and Automation (ICRA)* (pp. 1271–1278). IEEE. <https://doi.org/10.1109/ICRA.2016.7487258>
+- Olson, E. B. (2009). Real-time correlative scan matching. En *2009 IEEE International Conference on Robotics and Automation* (pp. 4387–4393). IEEE. <https://doi.org/10.1109/ROBOT.2009.5152375>
+- Thrun, S., Burgard, W. y Fox, D. (2005). *Probabilistic robotics*. MIT Press.
 
 ## Apéndice: código fuente
 [Incluir como texto, en este orden:
