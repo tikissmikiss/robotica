@@ -8,7 +8,7 @@ con los encoders de las ruedas.
 Uso, desde la raíz del repo y con scenes/pioneer-lidar-hokuyo.ttt abierta
 en CoppeliaSim:
     python scripts/a2_mapping.py --show
-    python scripts/a2_mapping.py --max-time 400 --name prueba1
+    python scripts/a2_mapping.py --max-time 400 --name prueba
 
 Termina al cerrar una vuelta a una pared interior y otra al contorno
 exterior, en cualquier orden (--stop-after-loops), al llegar a --max-time,

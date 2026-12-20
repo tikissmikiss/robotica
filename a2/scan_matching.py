@@ -4,18 +4,18 @@ scan_matching.py
 Corrección de la deriva de la odometría: cada barrido del lidar se alinea
 con el mapa construido hasta ese momento, antes de integrarlo.
 
-Busca la pose ξ que minimiza
-    Σ_k (1 - S(T_ξ h_k))²,
+Busca la pose ξ que maximiza
+    Σ_k S(T_ξ h_k),
 con h_k los extremos de los haces con impacto y T_ξ su paso al marco del
 mapa con la pose ξ. La búsqueda es correlativa, en dos niveles: se prueban
 todas las poses de una rejilla pequeña alrededor de la odometría (± 10 cm en
 pasos de 2.5 cm, ± 3° en pasos de 0.5°) y después, alrededor de la mejor,
-otra rejilla más fina (± medio paso grueso, en pasos de 0.5 cm y 0.1°).
+otra rejilla más fina (± 1 cm y ± 0.2°, en pasos de 0.5 cm y 0.1°).
 
 La puntuación S de cada extremo es un likelihood field,
     S = exp(-D² / 2σ²),
 con D la distancia (m) a la celda ocupada más cercana del mapa
-(cv2.distanceTransform), interpolada bilinealmente entre celdas.
+(cv2.distanceTransform). S se interpola bilinealmente entre celdas.
 
 La pose obtenida es la medida z del EKF de a2/odometry.py.
 
@@ -48,7 +48,8 @@ def _pose_grid(xy_span, xy_step, th_span, th_step):
 
 COARSE_GRID = _pose_grid(MATCH_XY_SPAN, MATCH_XY_STEP,
                          MATCH_TH_SPAN, MATCH_TH_STEP)
-# Nivel fino: ± medio paso grueso alrededor del mejor candidato grueso.
+# Nivel fino, alrededor del mejor candidato grueso: medio paso grueso,
+# redondeado a pasos finos enteros (± 1 cm y ± 0.2°).
 FINE_GRID = _pose_grid(MATCH_XY_STEP / 2, MATCH_FINE_XY_STEP,
                        MATCH_TH_STEP / 2, MATCH_FINE_TH_STEP)
 

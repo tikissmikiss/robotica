@@ -27,6 +27,7 @@
    - **Regla** (decisión del usuario, 20/12): la memoria es **autocontenida**, porque el profesor no tendrá el repositorio. No contiene nada que solo se pueda revisar en él: rutas, carpetas de `maps/`, nombres internos de las ejecuciones, este plan, `AGENTS.md` ni nada de la coordinación entre el usuario, el asistente y los agentes. Cuenta qué se hizo, cómo, qué problemas surgieron, cómo se resolvieron y qué decisiones se tomaron. Puede nombrar las herramientas auxiliares (calibración, vista cenital, evaluación, reproducción, tablas y figuras) y decir qué hacen, pero su código no va en el apéndice.
    - **Regla** (decisión del usuario, 20/12): la memoria no menciona que la rama «sin pared» de la A1 nunca se ejecuta (ver D5), porque es intrascendente para la A2. Solo describe lo que hace la A1 sin una pared cerca (gira en círculos), que es lo que justifica la mejora 1, y dice que las mejoras se añaden alrededor de la A1 sin modificarla.
    - **Regla** (decisión del usuario, 20/12): la memoria es breve, clara y concisa, con términos simples («subir/bajar la probabilidad de ocupación», no «liberar» ni «rebajar»). El 20/12 se revisó entera con ese criterio, sin cambiar ningún dato ni las tablas de datos. Se definen barrido, haz, impacto y rayo donde aparecen por primera vez (secs. 2.1 y 4.2) y se dice cómo se numeran los sónares (sec. 5). Las notas de la tabla de resultados pasan a una lista por columnas, la lista E1–E15 se resume y los borrados de paredes van en una tabla (sec. 7.2); se quitan las repeticiones entre secciones. Las URL van como enlaces, para que el PDF no las divida por sílabas.
+   - **Estructura** (decisión del usuario, 20/12): la memoria cuenta primero el diseño final (secs. 3–5), luego cómo se prueba (sec. 6) y después los resultados agrupados por problema (sec. 7), y cada resultado se cuenta una sola vez. La tabla de decisiones va después de los resultados, como resumen (sec. 8), y los parámetros pasan al apéndice A. Las figuras se renumeraron por orden de aparición: la de las celdas de 0.10 m pasó a ser la 4, y las de paredes dobles, alcance, mejora 5 y cierre de la vuelta, la 5–8. Ver 0.6.
    - **Ejecuciones E1–E15** (20/12): la memoria numera las ejecuciones por orden cronológico, el de su tabla de resultados:
 
      | E | Carpeta | E | Carpeta | E | Carpeta |
@@ -223,27 +224,17 @@ Guía original:
 ### 0.6 Memoria (entrega PDF, domingo 20/12)
 **Borrador completo en `docs/MEMORIA_BORRADOR.md`** (19/12, noche): todas las secciones están redactadas con los resultados de CoppeliaSim, y las conclusiones son una propuesta. Lo que queda está en 0.0, punto 3.
 
-Estructura (la del borrador), siguiendo lo que pide el enunciado:
-1. Portada con los nombres de los dos integrantes.
-2. Introducción y objetivo.
-3. Restricciones: no se usa la pose del simulador y solo el Hokuyo (D0).
-4. Método:
-   - odometría (D2, diap. 3.3);
-   - mapa log-odds (D3; Thrun cap. 9, diap. 3.1/3.4);
-   - controlador: la A1 y sus mejoras (D5, diap. 2.1);
-   - formato de salida (D4).
-5. Decisiones de diseño con su justificación: las D0–D7 de este plan, las tablas comparativas de la sección 10 y **la tabla de justificaciones y fuentes de la sección 11**, que incluye los huecos pendientes.
-6. Pruebas:
-   - tabla con los parámetros y métricas de cada `map.json`;
-   - figuras de `map_traj.png` y de la evolución en `snapshots/`;
-   - curva de cobertura (área frente a tiempo, campo `coverage` del JSON).
-7. Comentario crítico:
-   - deriva de la odometría;
-   - obstáculos bajos que el lidar no ve;
-   - limitaciones del seguimiento de paredes (no llega al centro; el criterio de fin no garantiza verlo todo) y lo que aporta cada mejora.
-8. Conclusiones y mejoras: corrección de deriva o SLAM con cierre de bucles (Cartographer), modelo de sónar de Moravec y Elfes, exploración dirigida por el mapa (fronteras con planificación, que corresponde a la A3), etc.
-9. Código externo y referencias. Hay que indicar el origen y el propósito (sección 8). Las fórmulas y diapositivas exactas para citar están en **`docs/RESUMEN_DIAPOSITIVAS.md`**.
-10. Apéndice con el código (`a2/` y `scripts/a2_mapping.py`) como texto.
+Estructura (la del borrador desde el 20/12, opción A elegida por el usuario: diseño final, cómo se prueba y resultados por problema), que cubre lo que pide el enunciado:
+1. Portada con los nombres de los dos integrantes, e índice.
+2. Introducción y objetivo (sec. 1).
+3. Entorno y restricciones: no se usa la pose del simulador, solo el Hokuyo y esquema del bucle (sec. 2).
+4. Método, en su versión final: estimación de la pose (sec. 3), mapa log-odds con los ajustes del modelo del sensor y formato de salida (sec. 4) y controlador: la A1 y sus mejoras (sec. 5). Cada decisión remite con una frase al resultado que la justifica.
+5. Cómo se ha probado: ejecuciones E1–E15, evaluación contra la escena y reproducción con los datos en bruto (sec. 6).
+6. Resultados: tabla de las 15 ejecuciones y evaluación, y luego un apartado por problema (deriva, tamaño de celda y log-odds, paredes dobles y borradas, robot atrapado en la isla, cuándo se completa una vuelta, mapa final y vídeo, área conocida) (sec. 7).
+7. Decisiones de diseño: tabla resumen con dónde se explica cada una, y alternativas descartadas (sec. 8).
+8. Comentario crítico, conclusiones y mejoras (sec. 9).
+9. Código externo y referencias (sec. 10).
+10. Apéndice A, parámetros; apéndice B, el código (`a2/` y `scripts/a2_mapping.py`) como texto.
 
 El enunciado permite añadir el código como apéndice y dice que se pueden pedir escenas o ficheros complementarios. El simulador falso **no** es un resultado de la práctica y **no se menciona** en la memoria (regla del usuario, 0.1).
 

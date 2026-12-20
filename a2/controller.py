@@ -254,10 +254,11 @@ def wall_follow_right(sonar):
 def wall_follow_left(sonar):
     '''Seguir la pared IZQUIERDA (sónares 0 y 1) a unos 0.25 m.
 
-    get_sonar() devuelve 1.0 cuando no detecta nada, así que la condición
-    "> 1.0" no se cumple nunca: sin pared actúa la corrección proporcional
-    (error = 0.75), que gira a la izquierda en un círculo de unos 0.22 m de
-    radio.
+    Devuelve (w_r, w_l) en rad/s. Con un obstáculo a menos de 0.25 m delante
+    (sónares 2-5), gira a la derecha casi parado; si no, corrige en
+    proporción al error de distancia a la pared. Sin pared a menos de 1 m,
+    get_sonar() da 1.0, el error es 0.75 y el robot gira a la izquierda en
+    un círculo de unos 0.22 m de radio.
     '''
     front = min(sonar[2:6])
     front_left = sonar[1]
