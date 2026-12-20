@@ -172,7 +172,9 @@ La solución es comprobar que la vuelta se ha cerrado **por posición**, como en
 | SEGUIR_PARED | Controlador de la A1: el original si la pared está a la izquierda, o en espejo si está a la derecha | → CAMBIAR_DE_PARED al cerrar una vuelta: tras alejarse más de 1 m del punto donde empezó a seguir la pared, vuelve a menos de 0.5 m con un giro acumulado de al menos 270° (o, como último recurso, acumula 720°) |
 | CAMBIAR_DE_PARED | Gira en el sitio a 0.6 rad/s hacia el lado contrario a la pared | → AVANZAR cuando ha girado al menos 90° y tiene el frente libre, o al llegar a 270° |
 
-Todas las órdenes pasan por el suavizado de la mejora 4. **Fin de la exploración:** la ejecución termina cuando el robot ha cerrado una vuelta a una pared interior y otra al contorno exterior, en cualquier orden. Las vueltas de último recurso (720°) no cuentan, porque suelen ser giros en círculo sin pared. Hay además un tiempo máximo de simulación, y el mapa se guarda al terminar.
+**Fin de la exploración:** la ejecución termina cuando el robot ha cerrado una vuelta a una pared interior y otra al contorno exterior, en cualquier orden. Las vueltas de último recurso (720°) no cuentan, porque suelen ser giros en círculo sin pared. Hay además un tiempo máximo de simulación, y el mapa se guarda al terminar.
+
+Todas las órdenes pasan por el suavizado de la mejora 4.
 
 ## 6. Decisiones de diseño
 Resumen de las decisiones. Las que no impone el enunciado se comprobaron con pruebas (sec. 7):
