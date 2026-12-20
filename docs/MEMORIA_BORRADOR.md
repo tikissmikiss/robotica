@@ -208,7 +208,7 @@ Casi todos están en `a2/params.py`; los que tienen argumento también se pueden
 | Parámetro | Valor | Constante (argumento) |
 |---|---|---|
 | Celda del mapa | 0.05 m | `MAP_RESOLUTION` (`--res`) |
-| $l_\mathrm{occ}$ / $l_\mathrm{free}$ / recorte | 0.85 / −0.4 / ±5 | `L_OCC` (`--l-occ`), `L_FREE` (`--l-free`), `L_MIN`/`L_MAX` |
+| $l_\mathrm{occ}$ / $l_\mathrm{free}$ / recorte | 0.85 / −0.4 / ±5 | `L_OCC` (`--l-occ`), `L_FREE` (`--l-free`), `L_MIN` / `L_MAX` |
 | Umbrales libre / ocupado | $p < 0.35$ / $p > 0.65$ | `FREE_PROB` / `OCC_PROB` |
 | Integración de un barrido | tras 5 cm o 3° | `SCAN_MIN_MOVE` / `SCAN_MIN_TURN` |
 | Alcance de los impactos que marcan ocupado | 3 m | `OCC_MAX_RANGE` (`--occ-max-range`) |
@@ -224,7 +224,7 @@ Casi todos están en `a2/params.py`; los que tienen argumento también se pueden
 | Fin al cerrar una vuelta interior y otra exterior | activado | `--stop-after-loops` |
 | Cambio de pared: giro de salida / giro máximo | 90° / 270° | `WALL_EXIT_TURN` / `WALL_EXIT_MAX_TURN` |
 | Cambio de pared: velocidad de giro / tiempo sin mirar los lados | 0.6 rad/s / 4 s | `WALL_EXIT_SPEED` / `WALL_EXIT_CLEAR` |
-| Scan matching: rejilla gruesa | ±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5° | `MATCH_XY_SPAN`/`_STEP`, `MATCH_TH_SPAN`/`_STEP` |
+| Scan matching: rejilla gruesa | ±10 cm en pasos de 2.5 cm, ±3° en pasos de 0.5° | `MATCH_XY_SPAN` / `MATCH_XY_STEP`, `MATCH_TH_SPAN` / `MATCH_TH_STEP` |
 | Scan matching: rejilla fina | pasos de 0.5 cm y 0.1° | `MATCH_FINE_XY_STEP` / `MATCH_FINE_TH_STEP` |
 | Scan matching: $\sigma$ / puntuación mínima / impactos usados | 5 cm / 0.3 / ≤ 240 | `MATCH_SIGMA` / `MATCH_MIN_SCORE` / `MATCH_MAX_POINTS` |
 | Scan matching: datos mínimos para alinear | 200 celdas ocupadas / 50 impactos | `MATCH_MIN_OCCUPIED` / `MATCH_MIN_HITS` |
