@@ -132,11 +132,15 @@ Sin una pared a menos de 1 m a su izquierda, los sónares 0 y 1 dan su valor má
 El mapa se actualiza con independencia del controlador.
 
 ### 5.1 Mejora 1: avanzar hasta encontrar una pared
-La primera mejora es la que ya proponía la memoria de la A1: una **máquina de estados finitos** con un estado AVANZAR, que lleva al robot hasta una pared, y otro SEGUIR_PARED, que aplica la A1. Así el robot ya no gira en círculos cuando no tiene una pared cerca.
+**Problema.** La A1 solo funciona con una pared cerca: si el robot está lejos de las paredes, gira en círculos sin avanzar (sec. 5).
 
-Pasa a SEGUIR_PARED si hay un obstáculo delante (sónares 2–5) a menos de 0.5 m, o a un lado (sónares 0–1 o 6–7) a menos de 0.25 m.
+**Solución.** Es la mejora que ya proponía la memoria de la A1: una **máquina de estados finitos** con dos estados:
+- **AVANZAR** (estado inicial): el robot avanza hasta encontrar una pared;
+- **SEGUIR_PARED**: el robot sigue esa pared con la A1.
 
-Al dejar de ver la pared no se vuelve a AVANZAR. Al llegar de frente a una pared, la A1 gira y la deja en el lado contrario al que sigue, fuera de los sónares que mira; volver a AVANZAR en ese momento haría que el robot se marchara antes de llegar a seguirla.
+El robot pasa de AVANZAR a SEGUIR_PARED cuando tiene un obstáculo a menos de 0.5 m por delante (sónares 2–5) o a menos de 0.25 m a un lado (sónares 0–1 a la izquierda o 6–7 a la derecha).
+
+Una vez en SEGUIR_PARED, no vuelve a AVANZAR aunque deje de ver la pared. Es algo normal: al doblar la punta de un tabique o al girar frente a una pared, la pared sale un momento del alcance de los sónares, y la A1 la recupera girando hacia ella. Si el robot volviera a AVANZAR en ese momento, se alejaría de la pared antes de terminar de seguirla. Para dejar una pared a propósito, la mejora 5 añade un tercer estado (sec. 5.5).
 
 ### 5.2 Mejora 2: vagar en AVANZAR
 En AVANZAR el robot no va recto: avanza a 0.15 m/s y cada 2–5 s (al azar) elige una velocidad de giro al azar entre −0.3 y +0.3 rad/s. Es el comportamiento *wander*: un esquema de ruido (*noise*) que añade giros al azar al movimiento. Así la pared a la que llega, y por tanto el recorrido, cambia de una ejecución a otra. Los giros salen de un generador de números aleatorios con semilla: con la misma semilla se repite la secuencia de giros.
