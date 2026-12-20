@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A2 report in Word and PDF follows E1–E15 in order, distinguishes recorded runs from map reconstructions, and includes numbered figures, tables and cross-references. The draft and plan reflect the same structure.
 - Shorter comments, docstrings and `--help` texts in `a2/` and `scripts/a2_*.py`: they only document what the code does and how to use it. Design decisions and references are in `docs/PLAN_A2.md`
 - `a2.controller`: `a1_wall_follow_left` and `a1_wall_follow_right` renamed to `wall_follow_left` and `wall_follow_right`
 - Comments and `--help` texts about the lidar rays use plainer terms: a ray "lowers the occupancy probability" of the cells it crosses (instead of "frees" them or "lowers" occupied cells)
