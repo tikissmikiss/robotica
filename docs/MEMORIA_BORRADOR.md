@@ -185,7 +185,7 @@ Las decisiones que no impone el enunciado se comprobaron con pruebas (sec. 7):
 | Corrección de deriva: scan matching contra el mapa + EKF | Sin ella, paredes dobles (E1, E5); con ella, paredes simples (E2) | Sec. 3.1; figuras 2 y 3 |
 | Corregir en cada barrido | Con un umbral de mejora del 5 % solo se corrigieron 12 de 2292 barridos y volvieron las paredes dobles (E8); Cartographer también alinea cada barrido | Sec. 3.1; figura 3 |
 | Solo los impactos a menos de 3 m marcan ocupado | Un error de rumbo desplaza el impacto en proporción a la distancia; las paredes vistas solo de lejos se duplicaban (sobre los mismos datos, del 9.2 % de celdas fantasma sin límite al 0.1 % con el límite y el margen de los rayos lejanos; sec. 7.1 y 7.2); como el alcance máximo (`max_range`) de Cartographer | Sec. 4.2 y 7.2; figuras 4 y 5 |
-| Rayos de impactos lejanos: margen de 0.3 m y sin rebajar celdas ocupadas | Sin ello, borraban las paredes marcadas de cerca (cobertura de paredes del 76 % frente al 90 %) | Sec. 4.2 y 7.2; figura 5 |
+| Rayos de impactos lejanos: margen de 0.3 m y sin bajar la probabilidad de las celdas ocupadas | Sin ello, borraban las paredes marcadas de cerca (cobertura de paredes del 76 % frente al 90 %) | Sec. 4.2 y 7.2; figura 5 |
 | Rayo de un impacto cercano: margen de 0.1 m | Grosor de obstáculo $\alpha/2$ del modelo inverso del sensor; el 73 % de los borrados de pared eran la celda de la superficie | Sec. 4.2 y 7.2 |
 | Controlador de la A1 como base, sin planificación de caminos | Lo pide el enunciado; la planificación es la tarea de la A3 | Enunciado; memoria de la A1 |
 | Mejoras 1–4 del controlador | Avanzar hasta una pared, vagar, seguir la pared más cercana y suavizar los giros | Sec. 5.1–5.4 |
@@ -212,8 +212,8 @@ Casi todos están en `a2/params.py`; los que tienen argumento también se pueden
 | Umbrales libre / ocupado | $p < 0.35$ / $p > 0.65$ | `FREE_PROB` / `OCC_PROB` |
 | Integración de un barrido | tras 5 cm o 3° | `SCAN_MIN_MOVE` / `SCAN_MIN_TURN` |
 | Alcance de los impactos que marcan ocupado | 3 m | `OCC_MAX_RANGE` (`--occ-max-range`) |
-| Rayo libre: margen antes de un impacto cercano / lejano | 0.1 m / 0.3 m | `HIT_FREE_MARGIN` (`--hit-margin`) / `FAR_HIT_FREE_MARGIN` (`--far-margin`) |
-| Los rayos lejanos no rebajan celdas ocupadas | sí | `FAR_HIT_KEEP_OCCUPIED` (`--far-keep-occupied`) |
+| Distancia antes del impacto a la que el rayo deja de bajar la probabilidad: impacto cercano / lejano | 0.1 m / 0.3 m | `HIT_FREE_MARGIN` (`--hit-margin`) / `FAR_HIT_FREE_MARGIN` (`--far-margin`) |
+| Los rayos lejanos no bajan la probabilidad de las celdas ocupadas | sí | `FAR_HIT_KEEP_OCCUPIED` (`--far-keep-occupied`) |
 | Distancia a la pared (A1) | 0.25 m | `wall_follow_left()` en `a2/controller.py` |
 | Velocidad en AVANZAR | 0.15 m/s | `FORWARD_SPEED` |
 | Vagar: giro máximo / cada cuánto | ±0.3 rad/s / 2–5 s | `WANDER_TURN_MAX` / `WANDER_PERIOD` |
@@ -259,7 +259,7 @@ Todas las pruebas se hicieron en CoppeliaSim 4.10 con la escena `pioneer-lidar-h
 | **E15 (final)** | 1–5 | sí | 2 | 0.05 | 0.85 / −0.4 | 3 m (§) | cierre | 2 vueltas | 633 | 50.40 | 235 | 52.9 | 1/1 | 1549/1552 |
 
 (*) Versión de la mejora 5 sin el giro hasta tener el frente libre.
-(†) Sin margen en los rayos de los impactos lejanos, que borraban paredes (sec. 7.2). (‡) Con el margen de 0.3 m. (§) Configuración final: margen de 0.3 m, los rayos lejanos no rebajan celdas ocupadas y margen de 0.1 m antes de los impactos cercanos. "Vuelta completa": giro acumulado (360° o 396°) o cierre por posición (sec. 5.5). "Fin": "tiempo", al llegar al tiempo máximo; "2 vueltas", al cerrar una vuelta interior y otra exterior; "interrumpida", detenida a mano a los 729 s, cuando ya se había producido el problema de la sec. 5.5. "Área": superficie conocida al final (celdas observadas, libres u ocupadas). "t al 90 %": tiempo hasta conocer el 90 % de esa área. "Recorrido": distancia recorrida según la pose estimada. "Cambios de pared": vueltas completas, a una pared interior o al contorno exterior, tras las que cambió de pared. "Barridos corregidos": barridos en los que se aceptó la corrección, del total de barridos integrados.
+(†) Sin margen en los rayos de los impactos lejanos, que borraban paredes (sec. 7.2). (‡) Con el margen de 0.3 m. (§) Configuración final: margen de 0.3 m, los rayos lejanos no bajan la probabilidad de las celdas ocupadas y margen de 0.1 m antes de los impactos cercanos. "Vuelta completa": giro acumulado (360° o 396°) o cierre por posición (sec. 5.5). "Fin": "tiempo", al llegar al tiempo máximo; "2 vueltas", al cerrar una vuelta interior y otra exterior; "interrumpida", detenida a mano a los 729 s, cuando ya se había producido el problema de la sec. 5.5. "Área": superficie conocida al final (celdas observadas, libres u ocupadas). "t al 90 %": tiempo hasta conocer el 90 % de esa área. "Recorrido": distancia recorrida según la pose estimada. "Cambios de pared": vueltas completas, a una pared interior o al contorno exterior, tras las que cambió de pared. "Barridos corregidos": barridos en los que se aceptó la corrección, del total de barridos integrados.
 
 Pruebas, en el orden en que se hicieron:
 - **E1. Odometría pura con las mejoras 1–4.** El robot se engancha a los 5.6 s a la isla y le da vueltas hasta el final. El mapa está limpio a los 90 s, pero a los 600 s tiene **paredes dobles**: copias del contorno giradas unos grados (figura 2). → Hace falta la corrección de deriva (sec. 3.1).
@@ -270,11 +270,11 @@ Pruebas, en el orden en que se hicieron:
 - **E7. $l_\mathrm{occ}$ / $l_\mathrm{free}$ = 1.2 / −0.6.** Mapa casi igual. → Los valores por defecto bastan: no hay ruido que filtrar.
 - **E8. Corrección solo si mejora un 5 %.** Solo 12 barridos corregidos y paredes dobles. → Se corrige en cada barrido (sec. 3.1).
 - **E9. Semilla 2.** Otro recorrido, que empieza en el contorno exterior y pasa por las tres zonas, y un mapa igual de completo. → La mejora 5 funciona también con otra semilla.
-- **E10. Alcance de 3 m para marcar ocupado** (misma semilla que E4). Comparado sobre los mismos datos (sec. 7.2), las celdas fantasma bajan, pero los rayos lejanos borran paredes. → Margen de 0.3 m y no rebajar celdas ocupadas (sec. 4.2).
+- **E10. Alcance de 3 m para marcar ocupado** (misma semilla que E4). Comparado sobre los mismos datos (sec. 7.2), las celdas fantasma bajan, pero los rayos lejanos borran paredes. → Margen de 0.3 m y no bajar la probabilidad de las celdas ocupadas (sec. 4.2).
 - **E11 y E12. Semilla 2 y vuelta completa por giro acumulado** (360° y 396°). El robot deja el pasillo antes de los 90 s y no vuelve a él: E11 se detuvo a los 729 s sin que hubiera vuelto, y en E12 vuelve pasados los 840 s (sec. 5.5). → Cierre de la vuelta por posición.
 - **E13. Cierre de la vuelta por posición.** Recorre toda la escena y cierra una vuelta exterior y otra a la isla. → Criterio de parada.
 - **E14. Criterio de parada y margen de 0.3 m en los rayos lejanos.** Termina sola a los 633 s, tras cerrar las dos vueltas. Con sus datos se mide el borrado de paredes (sec. 7.2).
-- **E15. Configuración final:** la de E14, con los rayos lejanos sin rebajar celdas ocupadas y el margen de 0.1 m en los cercanos. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas** (sec. 7.1). **Es el mapa definitivo** (figuras 1 y 9).
+- **E15. Configuración final:** la de E14, con los rayos lejanos sin bajar la probabilidad de las celdas ocupadas y el margen de 0.1 m en los cercanos. Termina sola a los 632.8 s, tras cerrar las dos vueltas: **99.9 % de precisión, 0 celdas fantasma y 97.9 % de las paredes cubiertas** (sec. 7.1). **Es el mapa definitivo** (figuras 1 y 9).
 
 **Vídeo** (<https://youtu.be/jkASDbWPeQ8>): una ejecución completa con la configuración final y la semilla 2, con CoppeliaSim y el mapa en construcción a la vez. En ella el robot va al triple de velocidad (velocidades ×3 y aceleraciones ×9, `--speed-scale 3`), para comprobar que el mapeado sigue siendo fiable con el robot más rápido. Hace prácticamente el mismo recorrido que el mapa final y termina a los 225 s simulados. Las ruedas patinan más y la odometría deriva más (el scan matching corrige 14.7 rad de rumbo en total, frente a 3.5 rad a la velocidad normal), pero el mapa sale igual de bueno: 99.7 % de precisión, 0.1 % de celdas fantasma y 98.0 % de las paredes cubiertas.
 
@@ -305,7 +305,7 @@ Las ejecuciones desde E10 guardan también los datos en bruto de los sensores: e
 | E10 (semilla 1) | sin límite de alcance | 85.4 / 9.2 / 96.6 | — |
 | | 3 m | 87.1 / 7.8 / 76.3 | — |
 | | 3 m + margen de 0.3 m en los lejanos | 99.5 / 0.1 / 90.4 | 2833 |
-| | + no rebajar ocupadas + margen de 0.1 m en los cercanos | 99.7 / 0.2 / 90.5 | 1711 |
+| | + sin bajar la probabilidad de las celdas ocupadas + margen de 0.1 m en los cercanos | 99.7 / 0.2 / 90.5 | 1711 |
 | E13 (semilla 2) | sin límite de alcance | 97.3 / 0.6 / 95.1 | — |
 | | 3 m | 99.2 / 0.4 / 86.2 | — |
 | | 3 m + margen de 0.3 m | 99.4 / 0.3 / 96.7 | — |
@@ -316,7 +316,7 @@ Lo que muestra la tabla:
 - Con el margen, las celdas fantasma también desaparecen. El scan matching alinea contra las paredes del propio mapa: si se borran paredes buenas, la pose se corrige peor y se crean copias desplazadas. Es el acoplamiento entre localización y mapa propio del SLAM.
 - La cobertura de paredes de E10 queda en el 90 % porque en ese recorrido el robot nunca entra en la habitación derecha: sus paredes siempre quedan a más de 3 m.
 
-**Borrado de paredes durante el recorrido** (datos de E14). La reproducción cuenta también las celdas ocupadas que dejan de estarlo tras cada barrido y las atribuye al primer tipo de rayo que las cruza. Todas eran pared real. Sin los ajustes, los rayos lejanos borraban 304 celdas, los cercanos 1346 (el 73 % en la celda de la superficie) y los haces sin impacto, 401. Al no dejar que los rayos lejanos rebajen celdas ocupadas, los primeros pasan a 0. Con el margen de 0.1 m, los segundos bajan a 709 y ya ninguno está en la superficie; los de los haces sin impacto quedan en 511. En total, de 2051 a 1220 borrados (−40 %), con el mismo mapa final: 99.9 / 0.0 / 97.9.
+**Borrado de paredes durante el recorrido** (datos de E14). La reproducción cuenta también las celdas ocupadas que dejan de estarlo tras cada barrido y las atribuye al primer tipo de rayo que las cruza. Todas eran pared real. Sin los ajustes, los rayos lejanos borraban 304 celdas, los cercanos 1346 (el 73 % en la celda de la superficie) y los haces sin impacto, 401. Al no dejar que los rayos lejanos bajen la probabilidad de las celdas ocupadas, los primeros pasan a 0. Con el margen de 0.1 m, los segundos bajan a 709 y ya ninguno está en la superficie; los de los haces sin impacto quedan en 511. En total, de 2051 a 1220 borrados (−40 %), con el mismo mapa final: 99.9 / 0.0 / 97.9.
 
 **Sobre el área conocida** (superficie de las celdas observadas, libres u ocupadas): en las ejecuciones con corrección se estabiliza en 50–54 m² antes de los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo siguen creciendo las ejecuciones sin corrección (E1, E5) y E8, que apenas corrige (figura 10): esa área de más es mapa duplicado fuera de la escena. En esta escena, el área conocida mide la deriva más que la exploración, y la calidad se juzga comparando los mapas con la vista cenital. La figura 11 reúne los mapas de las quince ejecuciones.
 
