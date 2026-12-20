@@ -104,7 +104,7 @@ Con cada barrido, siguiendo la regla de impactos y fallos (*hits* y *misses*) de
 
 Sumar log-odds equivale a aplicar la regla de Bayes en cada medida. Valores: $l_\mathrm{occ} = 0.85$ ($p \approx 0.70$) y $l_\mathrm{free} = -0.4$ ($p \approx 0.40$). La log-odds se limita a $[-5, 5]$ para que una celda no se sature y pueda corregirse, como hacen los límites $p_\mathrm{min}$ y $p_\mathrm{max}$ de Cartographer.
 
-Las celdas del rayo se calculan con un **DDA entero**: avanza una celda por paso en el eje en que el haz avanza más, y redondea el otro. Visita las mismas celdas que el algoritmo de Bresenham, salvo en los empates, y está vectorizado con numpy para procesar los 684 haces a la vez. Un barrido solo se añade al mapa si el robot se ha movido más de 5 cm o ha girado más de 3° desde el anterior.
+Las celdas del rayo se calculan con el algoritmo **DDA** (*Digital Differential Analyzer*), el método clásico para trazar una recta sobre una rejilla: avanza una celda por paso en el eje en que el haz avanza más y redondea la posición en el otro. Visita las mismas celdas que el algoritmo de Bresenham, salvo en los empates, y está vectorizado con numpy para procesar los 684 haces a la vez. Un barrido solo se añade al mapa si el robot se ha movido más de 5 cm o ha girado más de 3° desde el anterior.
 
 La probabilidad se recupera con $p = 1 - 1/(1 + e^{l})$. Una celda es libre si $p < 0.35$ y ocupada si $p > 0.65$.
 
