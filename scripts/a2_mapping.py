@@ -58,15 +58,16 @@ def parse_args(args=None):
                    help='solo los impactos a menos de esta distancia (m) marcan '
                         'la celda como ocupada (inf = sin límite)')
     p.add_argument('--far-margin', type=float, default=params.FAR_HIT_FREE_MARGIN,
-                   help='los impactos más lejanos que --occ-max-range solo '
-                        'liberan el rayo hasta este margen (m) antes del impacto')
-    p.add_argument('--hit-margin', type=float, default=params.HIT_FREE_MARGIN,
-                   help='el rayo de un impacto cercano libera hasta este '
+                   help='el rayo de los impactos más lejanos que '
+                        '--occ-max-range deja de bajar la probabilidad este '
                         'margen (m) antes del impacto')
+    p.add_argument('--hit-margin', type=float, default=params.HIT_FREE_MARGIN,
+                   help='el rayo de un impacto cercano deja de bajar la '
+                        'probabilidad este margen (m) antes del impacto')
     p.add_argument('--far-keep-occupied', action=argparse.BooleanOptionalAction,
                    default=params.FAR_HIT_KEEP_OCCUPIED,
-                   help='los rayos de los impactos lejanos no rebajan las '
-                        'celdas ya ocupadas')
+                   help='los rayos de los impactos lejanos no bajan la '
+                        'probabilidad de las celdas ya ocupadas')
     p.add_argument('--raw-log', action=argparse.BooleanOptionalAction,
                    default=True,
                    help='guardar encoders y barridos en raw_log.npz, para '

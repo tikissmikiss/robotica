@@ -29,14 +29,14 @@ L_OCC = 0.85                 # suma por cada impacto (p ≈ 0.70)
 L_FREE = -0.4                # suma por cada celda atravesada (p ≈ 0.40)
 L_MIN, L_MAX = -5.0, 5.0     # límites de la log-odds de cada celda
 OCC_MAX_RANGE = 3.0          # m: solo los impactos más cercanos marcan la
-                             # celda como ocupada; los lejanos solo liberan
-                             # el rayo (infinito = sin límite)
-HIT_FREE_MARGIN = 0.1        # m: el rayo de un impacto cercano libera hasta
-                             # este margen antes del impacto
-FAR_HIT_FREE_MARGIN = 0.3    # m: el rayo de un impacto lejano libera hasta
-                             # este margen antes del impacto
-FAR_HIT_KEEP_OCCUPIED = True  # el rayo de un impacto lejano no rebaja las
-                             # celdas que ya están ocupadas
+                             # celda como ocupada; los lejanos solo marcan
+                             # libres las celdas de su rayo (infinito = sin límite)
+HIT_FREE_MARGIN = 0.1        # m: el rayo de un impacto cercano deja de bajar
+                             # la probabilidad este margen antes del impacto
+FAR_HIT_FREE_MARGIN = 0.3    # m: el rayo de un impacto lejano deja de bajar
+                             # la probabilidad este margen antes del impacto
+FAR_HIT_KEEP_OCCUPIED = True  # el rayo de un impacto lejano no baja la
+                             # probabilidad de las celdas ya ocupadas
 FREE_PROB = 0.35             # p < FREE_PROB  -> celda libre
 OCC_PROB = 0.65              # p > OCC_PROB   -> celda ocupada
 SCAN_MIN_MOVE = 0.05         # m    } solo se integra un barrido si el robot

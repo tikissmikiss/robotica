@@ -83,10 +83,11 @@ class LidarMapper:
     con la pose corregida.
 
     Solo los impactos a menos de `occ_max_range` marcan su celda como
-    ocupada. Los más lejanos solo liberan su rayo, que se corta `far_margin`
-    antes del impacto y, con `far_keep_occupied`, no rebaja ninguna celda que
-    ya esté ocupada. El rayo de un impacto cercano libera hasta `hit_margin`
-    antes del impacto. El scan matching usa todos los impactos.
+    ocupada. Los más lejanos solo marcan libres las celdas de su rayo, que se
+    corta `far_margin` antes del impacto y, con `far_keep_occupied`, no baja
+    la probabilidad de ninguna celda que ya esté ocupada. El rayo de un
+    impacto cercano deja de bajar la probabilidad `hit_margin` antes del
+    impacto. El scan matching usa todos los impactos.
     '''
 
     def __init__(self, grid, beam_order='ccw', matcher=None,
@@ -132,8 +133,9 @@ class LidarMapper:
 
     def free_extent(self, points, hit):
         '''(far, free_points): qué impactos son lejanos (no marcan ocupado) y
-        hasta dónde libera cada rayo. Los haces sin impacto, hasta su
-        extremo; los impactos, `hit_margin` antes (lejanos: `far_margin`).'''
+        hasta dónde baja cada rayo la probabilidad. Los haces sin impacto,
+        hasta su extremo; los impactos, `hit_margin` antes (lejanos:
+        `far_margin`).'''
         distance = np.hypot(points[:, 0], points[:, 1])
         far = hit & (distance >= self.occ_max_range)
         margin = np.where(far, self.far_margin, np.where(hit, self.hit_margin, 0.0))

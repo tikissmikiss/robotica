@@ -58,10 +58,10 @@ class OccupancyGrid:
         pose    (x, y, theta) del sensor en el marco del mapa
         points  Nx2, extremo de cada haz en el marco del sensor
         hit     N bool, True si el haz terminó en un obstáculo
-        weak    N bool o None: haces (impactos lejanos) que liberan su rayo
-                pero no rebajan las celdas que ya están ocupadas
-        free_points  Nx2 o None: hasta dónde libera cada rayo, si no es
-                hasta su extremo
+        weak    N bool o None: haces (impactos lejanos) cuyo rayo marca libres
+                las celdas que cruza, salvo las que ya están ocupadas
+        free_points  Nx2 o None: hasta dónde baja cada rayo la probabilidad,
+                si no es hasta su extremo
         '''
         if len(points) == 0:
             return
@@ -79,7 +79,7 @@ class OccupancyGrid:
             start_ix, start_iy, end_ix[weak], end_iy[weak]))
         already_occupied = self.L.reshape(-1)[crossed_weak] > logodds(OCC_PROB)
         crossed = np.union1d(crossed, crossed_weak[~already_occupied])
-        free = np.setdiff1d(crossed, occupied)    # un impacto no se libera
+        free = np.setdiff1d(crossed, occupied)    # la celda de un impacto no baja
 
         self._add(free, self.l_free)
         self._add(occupied, self.l_occ)
