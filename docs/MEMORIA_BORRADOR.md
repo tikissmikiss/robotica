@@ -111,7 +111,7 @@ La probabilidad se recupera con $p = 1 - 1/(1 + e^{l})$. Una celda es libre si $
 
 ### 4.3 Ajustes del modelo del sensor
 Con la regla anterior, los mapas tenían paredes dobles, que se vieron al compararlos con la escena (sec. 7.3). Se corrigen con tres ajustes, que actúan juntos (sec. 7.3): el primero quita la causa de las paredes dobles, y los otros dos evitan que los rayos borren paredes bien marcadas:
-- **Solo los impactos a menos de 3 m marcan ocupado.** De los más lejanos solo se usa el rayo, para bajar la probabilidad, como hace Cartographer con su alcance máximo (`max_range`). Un error de orientación desplaza el impacto en proporción a la distancia: 2° a 5 m son 17 cm. Las paredes vistas de lejos con un pequeño error se marcaban fuera de su sitio y ya no se borraban; al pasar cerca, se marcaban otra vez en el sitio correcto: paredes dobles. El lidar no es la causa: el 90 % de sus impactos se desvía menos de 2 cm, incluso entre 3.5 y 5 m (sec. 2.1).
+- **Solo los impactos a menos de 3 m marcan ocupado.** De los más lejanos solo se usa el rayo, para bajar la probabilidad, como hace Cartographer con su alcance máximo (`max_range`; The Cartographer Authors, 2021). Un error de orientación desplaza el impacto en proporción a la distancia: 2° a 5 m son 17 cm. Las paredes vistas de lejos con un pequeño error se marcaban fuera de su sitio y ya no se borraban; al pasar cerca, se marcaban otra vez en el sitio correcto: paredes dobles. El lidar no es la causa: el 90 % de sus impactos se desvía menos de 2 cm, incluso entre 3.5 y 5 m (sec. 2.1).
 - **Los rayos de los impactos lejanos no pueden borrar paredes.** Con un pequeño error de pose, el rayo cruza a veces la pared en la que termina y baja su probabilidad. Sin el límite de 3 m, el propio impacto la volvía a subir; con el límite, un impacto lejano ya no sube nada, y esos rayos borraban paredes bien marcadas de cerca. Por eso, el rayo de un impacto lejano deja de bajar la probabilidad 0.3 m antes del impacto, y nunca la baja en una celda ya ocupada. El margen solo no basta: un rayo casi paralelo a una pared la cruza mucho antes del impacto.
 - **El rayo de un impacto cercano deja de bajar la probabilidad 0.1 m antes del impacto.** Es el grosor de obstáculo $\alpha/2$ del modelo inverso del sensor (Thrun et al., 2005, tabla 9.2). Sin ese margen, un error de pose de una celda basta para que el rayo cruce a veces la celda de la pared y la borre.
 
@@ -123,7 +123,7 @@ El enunciado recomienda guardar el mapa como array o como imagen de mapa de bits
 - `map.png` (imagen): probabilidad en grises, con blanco libre, negro ocupado y gris desconocido. `map_traj.png` es igual, con la trayectoria estimada.
 
 ## 5. Controlador
-El punto de partida es el **controlador de la A1**, que se reutiliza tal cual: las mejoras de las secs. 5.1–5.5 se añaden alrededor de él, sin modificarlo. La A1 sigue la pared izquierda a unos 0.25 m con los sónares 0 y 1 (los sónares 0–7 son los delanteros, numerados de izquierda a derecha). Usa una corrección proporcional: con $e = \min(s_0, s_1) - 0.25$ m, donde $s_0$ y $s_1$ son las distancias de esos dos sónares, ordena $(\omega_r, \omega_l) = (1 + e,\ 1 - e)$ rad/s a las ruedas derecha e izquierda. Si tiene un obstáculo a menos de 0.25 m delante (sónares 2–5), gira a la derecha casi parado: $(\omega_r, \omega_l) = (-0.8,\ 0.3)$ rad/s.
+El punto de partida es el **controlador de la A1** (Chen Luo y Herce Preciado, 2026), que se reutiliza tal cual: las mejoras de las secs. 5.1–5.5 se añaden alrededor de él, sin modificarlo. La A1 sigue la pared izquierda a unos 0.25 m con los sónares 0 y 1 (los sónares 0–7 son los delanteros, numerados de izquierda a derecha). Usa una corrección proporcional: con $e = \min(s_0, s_1) - 0.25$ m, donde $s_0$ y $s_1$ son las distancias de esos dos sónares, ordena $(\omega_r, \omega_l) = (1 + e,\ 1 - e)$ rad/s a las ruedas derecha e izquierda. Si tiene un obstáculo a menos de 0.25 m delante (sónares 2–5), gira a la derecha casi parado: $(\omega_r, \omega_l) = (-0.8,\ 0.3)$ rad/s.
 
 Sin una pared a menos de 1 m a la izquierda, los sónares 0 y 1 dan su valor máximo (1 m), el error es 0.75 ($\omega_r = 1.75$, $\omega_l = 0.25$ rad/s) y el robot gira a la izquierda en un círculo de unos 0.22 m de radio, buscando la pared. Si arranca lejos de las paredes, da vueltas sin avanzar.
 
@@ -152,9 +152,9 @@ Es otra mejora que proponía la memoria de la A1. El controlador de la A1 salta 
 Por eso, la orden de cualquier estado se convierte en velocidad lineal $v$ y angular $\omega$, y se limita cuánto pueden cambiar por segundo: 0.3 m/s² y 1.5 rad/s². Se limitan $v$ y $\omega$, y no cada rueda por separado, para que un giro se suavice sin cambiar de sentido. El paso de seguir la pared a girar ante un obstáculo dura ahora unos 0.4 s; en ese tiempo, el robot avanza unos 2 cm más, poco frente a los 0.25 m a los que empieza a girar. Esta mejora no se ha evaluado por separado, porque todas las ejecuciones la usan.
 
 ### 5.5 Mejora 5: cambiar de pared en cada vuelta completa
-**Problema.** Con las mejoras 1–4, el robot sigue para siempre la primera pared que encuentra. En las primeras pruebas esa pared era la isla (sec. 2), y el robot le dio vueltas durante toda la ejecución (sec. 7.4).
+**Problema.** Con las mejoras 1–4, el robot sigue para siempre la primera pared que encuentra. En las primeras pruebas esa pared era la isla, el tramo central del tabique horizontal, que no toca ninguna otra pared (sec. 2), y el robot le dio vueltas durante toda la ejecución (sec. 7.4).
 
-**Idea.** Al seguir una pared por la derecha, si el robot rodea una isla (una pared interior, sec. 2), gira siempre hacia la pared: −360° por vuelta. Si recorre el contorno exterior, gira hacia el otro lado: +360° por vuelta. Por la izquierda es al revés. Así, el **giro acumulado** desde que empezó a seguir la pared, medido con la pose estimada (sec. 3), indica cuándo ha dado una vuelta completa, y su signo, si ha sido a una isla o al contorno exterior. No hace falta el mapa ni planificar.
+**Idea.** Al seguir una pared por la derecha, si el robot rodea una isla (una pared interior), gira siempre hacia la pared: −360° por vuelta. Si recorre el contorno exterior, gira hacia el otro lado: +360° por vuelta. Por la izquierda es al revés. Así, el **giro acumulado** desde que empezó a seguir la pared, medido con la pose estimada (sec. 3), indica cuándo ha dado una vuelta completa, y su signo, si ha sido a una isla o al contorno exterior. No hace falta el mapa ni planificar.
 
 **Cambio de pared.** Al completar una vuelta, el robot pasa a un tercer estado, CAMBIAR_DE_PARED: gira en el sitio hacia el lado contrario a la pared, al menos 90° y, mientras tenga un obstáculo delante, hasta 270°. Después vuelve a AVANZAR, sin reaccionar a obstáculos laterales durante 4 s, para no engancharse otra vez a la misma pared.
 
@@ -350,7 +350,7 @@ Los valores de todos los parámetros están en el apéndice A.
 **Mejoras propuestas:**
 - explorar guiándose por el mapa (fronteras con planificación de caminos), que corresponde a la A3;
 - SLAM con cierre de bucles (GraphSLAM o Cartographer): al volver a una zona ya vista, alinear el barrido con el mapa de entonces en una ventana amplia y añadir esa restricción a un grafo con las poses de los barridos. Optimizar el grafo y reconstruir el mapa con las poses corregidas eliminaría el error acumulado, en vez de evitar que se escriba en el mapa, como hacen los ajustes del modelo del sensor. Se podría hacer después de la simulación, con los datos en bruto que ya guarda cada ejecución;
-- añadir los sónares al mapa (modelo de Moravec y Elfes);
+- añadir los sónares al mapa, con el modelo de cono de Moravec y Elfes (1985), que tiene en cuenta su haz ancho;
 - un mapa de costes con la distancia a los obstáculos (algoritmo brushfire) para la A3.
 
 ## 10. Código externo y referencias
@@ -366,8 +366,11 @@ Se ha usado como referencia, sin copiarlo literalmente:
 [Si finalmente se copia código, indicar origen y propósito.]
 
 **Referencias:**
+- Chen Luo, A. y Herce Preciado, J. (2026). *A1. Sistema básico de navegación* [Memoria de la práctica A1]. MUIA – Robots Autónomos.
 - Hess, W., Kohler, D., Rapp, H. y Andor, D. (2016). Real-time loop closure in 2D LIDAR SLAM. En *2016 IEEE International Conference on Robotics and Automation (ICRA)* (pp. 1271–1278). IEEE. <https://doi.org/10.1109/ICRA.2016.7487258>
+- Moravec, H. y Elfes, A. (1985). High resolution maps from wide angle sonar. En *Proceedings. 1985 IEEE International Conference on Robotics and Automation* (vol. 2, pp. 116–121). IEEE. <https://doi.org/10.1109/ROBOT.1985.1087316>
 - Olson, E. B. (2009). Real-time correlative scan matching. En *2009 IEEE International Conference on Robotics and Automation* (pp. 4387–4393). IEEE. <https://doi.org/10.1109/ROBOT.2009.5152375>
+- The Cartographer Authors. (2021). *Cartographer* (versión 2.0.0) [Software]. GitHub. <https://github.com/cartographer-project/cartographer>
 - Thrun, S., Burgard, W. y Fox, D. (2005). *Probabilistic robotics*. MIT Press.
 
 ## Apéndice A: parámetros
