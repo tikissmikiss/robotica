@@ -32,6 +32,14 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
 - Los mapas generados van a `maps/` y se versionan, porque son la entrada de la práctica A3.
 - Todas las decisiones de diseño se registran en `docs/a2/PLAN_A2.md`.
 
+## Práctica A3 (planificación de caminos): leer primero `docs/a3/PLAN_A3.md`
+- Entrega: 22/01/2027. Enunciado traducido en la sec. 1 del plan. Resumen de las diapositivas de planificación (4.1, 4.2 y lo útil de 3.1, 1.5 y 2.1), con su número: `docs/a3/RESUMEN_DIAPOSITIVAS.md`.
+- Entrada principal: el mapa de la A2, `maps/final/map.npz` (`a2.load_map()`). Las celdas desconocidas son obstáculo (decisión del usuario, 29/12).
+- Se repite el procedimiento de la A2: decisiones en el plan, figuras en `docs/a3/evidencias/`, borrador de la memoria en `docs/a3/MEMORIA_BORRADOR.md` y memoria en Word y PDF. Valen las mismas reglas de código y de memoria que en la A2, salvo que el plan diga otra cosa.
+- Código en el paquete `a3/` y en `scripts/a3_*.py`; imágenes de los mundos de Wikimedia en `worlds/`, con su licencia. El mapa de ficheros está en D3 del plan, y el calendario, en su sec. 7.
+- CoppeliaSim es opcional (solo si sobra tiempo).
+- Todas las decisiones de diseño se registran en `docs/a3/PLAN_A3.md`.
+
 ## Instalación y ejecución
 - Instalación: `pip install -e .`. El paquete se llama `coppeliasim_core`, pero se importa como `core`. Los scripts y notebooks hacen `from core import Coppelia, P3DX`, así que fallan si el paquete no está instalado.
 - Nada funciona sin una instancia de CoppeliaSim abierta con una escena cargada (`scenes/*.ttt`, CoppeliaSim 4.10). `Coppelia()` se conecta al instanciarse y se bloquea o falla si el simulador no está abierto.
