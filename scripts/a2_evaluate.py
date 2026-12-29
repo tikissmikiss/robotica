@@ -5,7 +5,7 @@ Evaluación de los mapas frente a la escena real. Es un análisis posterior
 sobre los ficheros guardados: no se ejecuta durante la simulación.
 
 1. Verdad del terreno: la vista cenital de la escena
-   (docs/evidencias/escena_cenital.png, de scripts/a2_scene_topview.py:
+   (docs/a2/evidencias/escena_cenital.png, de scripts/a2_scene_topview.py:
    1 px = 1 cm, centrada en el origen del mundo). Obstáculo = paredes
    (blanco puro) y objetos (color saturado u oscuro); el resto es suelo.
 2. Registro: transformación rígida mapa -> mundo que maximiza la media de
@@ -34,9 +34,9 @@ intervalo siguiente.
 
 Uso:
     python scripts/a2_evaluate.py maps/prueba4_alterna maps/a5_nocorr \\
-        --out docs/evidencias/paredes_dobles
+        --out docs/a2/evidencias/paredes_dobles
     python scripts/a2_evaluate.py maps/final --evolution 480 600 900 \\
-        --out docs/evidencias/paredes_dobles
+        --out docs/a2/evidencias/paredes_dobles
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -53,7 +53,7 @@ import numpy as np
 from a2.lidar import hokuyo_to_points
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCENE = os.path.join(PROJECT_ROOT, 'docs', 'evidencias', 'escena_cenital.png')
+SCENE = os.path.join(PROJECT_ROOT, 'docs', 'a2', 'evidencias', 'escena_cenital.png')
 SCENE_PX = 0.01            # m por píxel de la vista cenital
 ON_OBSTACLE = 0.075        # m: celda "sobre un obstáculo real"
 PHANTOM = 0.10             # m: celda fantasma

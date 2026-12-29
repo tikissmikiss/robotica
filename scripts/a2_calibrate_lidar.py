@@ -197,7 +197,7 @@ def main():
     check_with_sonars(ranges, sonar)
     check_wall_accuracy(ranges)
     print('  Pasar el orden correcto con --lidar-order (o cambiar el valor '
-          'por defecto en a2_mapping.py) y anotarlo en docs/PLAN_A2.md, 0.3.')
+          'por defecto en a2_mapping.py) y anotarlo en docs/a2/PLAN_A2.md, 0.3.')
 
 
 if __name__ == '__main__':

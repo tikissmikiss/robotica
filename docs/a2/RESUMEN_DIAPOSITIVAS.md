@@ -1,6 +1,6 @@
 # Resumen de las diapositivas útiles para la A2 (con fórmulas y páginas)
 
-> Material de apoyo para redactar la memoria. Se complementa con `docs/PLAN_A2.md` (decisiones y justificaciones).
+> Material de apoyo para redactar la memoria. Se complementa con `docs/a2/PLAN_A2.md` (decisiones y justificaciones).
 > Se generó leyendo los PDF de `slides/` el 18/12/2026.
 
 **Cómo citar las páginas.** Se cita por el número de diapositiva del pie ("n / N").

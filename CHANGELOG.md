@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Package `a2` (practice A2, occupancy grid mapping): wheel encoder odometry and log-odds occupancy grid built with the Hokuyo lidar, driven by the A1 wall follower (see `docs/PLAN_A2.md`)
+- Package `a2` (practice A2, occupancy grid mapping): wheel encoder odometry and log-odds occupancy grid built with the Hokuyo lidar, driven by the A1 wall follower (see `docs/a2/PLAN_A2.md`)
 - Scripts `a2_mapping.py`, `a2_calibrate_lidar.py`, `a2_fakesim.py` and `a2_report.py`
 - Optional dependency group `report` (matplotlib)
 - `a2_calibrate_lidar.py` checks the beam order and angles against the vision sensor packets, which is conclusive wherever the robot is
@@ -30,7 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Shorter comments, docstrings and `--help` texts in `a2/` and `scripts/a2_*.py`: they only document what the code does and how to use it. Design decisions and references are in `docs/PLAN_A2.md`
+- The A2 documentation (plan, report draft, slide summary and evidence figures) moved to `docs/a2/`
+- Shorter comments, docstrings and `--help` texts in `a2/` and `scripts/a2_*.py`: they only document what the code does and how to use it. Design decisions and references are in `docs/a2/PLAN_A2.md`
 - `a2.controller`: `a1_wall_follow_left` and `a1_wall_follow_right` renamed to `wall_follow_left` and `wall_follow_right`
 - Comments and `--help` texts about the lidar rays use plainer terms: a ray "lowers the occupancy probability" of the cells it crosses (instead of "frees" them or "lowers" occupied cells)
 

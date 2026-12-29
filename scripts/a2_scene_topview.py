@@ -11,7 +11,7 @@ borra el sensor (la escena guardada no cambia).
 Imagen con x hacia la derecha e y hacia arriba (marco del mundo), centrada
 en el origen, de 11 x 5.6 m (la escena mide 10 x 5 m).
 
-Uso: python scripts/a2_scene_topview.py [docs/evidencias/escena_cenital.png]
+Uso: python scripts/a2_scene_topview.py [docs/a2/evidencias/escena_cenital.png]
 
 Copyright (C) 2026 Andres Chen Luo, Jose Herce Preciado
 Licencia GPL-3.0-or-later (ver a2/__init__.py).
@@ -30,7 +30,7 @@ VIEW_WIDTH = 11.0                # m que cubre el ancho de la imagen
 HEIGHT_ABOVE = 10.0              # m de altura del sensor
 
 
-def main(out='docs/evidencias/escena_cenital.png'):
+def main(out='docs/a2/evidencias/escena_cenital.png'):
     coppelia = Coppelia()
     sim = coppelia.sim
     # Opciones: 1 = se renderiza bajo demanda (handleVisionSensor);

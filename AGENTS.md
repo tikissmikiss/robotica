@@ -4,33 +4,33 @@ Repositorio de la asignatura de robótica para controlar un Pioneer 3-DX en el s
 
 **Responde siempre al usuario en castellano.**
 
-## Práctica A2 (mapas de ocupación): leer primero `docs/PLAN_A2.md`
+## Práctica A2 (mapas de ocupación): leer primero `docs/a2/PLAN_A2.md`
 - **PROHIBIDO usar cualquier función de CoppeliaSim que dé la posición u orientación del robot** durante la simulación: `getObjectPosition`, `getObjectPose`, `getObjectOrientation`, `getObjectMatrix` y `getObjectVelocity` sobre el robot, etc.
   - La pose se estima con odometría de encoders (`sim.getJointPosition` de los motores).
   - `scripts/avoid.tangent.bug.py` incumple esta regla; no usarlo como base.
 - El código de la A2 está en el paquete `a2/`, registrado en `pyproject.toml`; si cambia la lista de paquetes, hay que repetir `pip install -e .`.
-  - Todos los parámetros ajustables están en `a2/params.py`. El mapa de ficheros está en la sección 6 de `docs/PLAN_A2.md`.
+  - Todos los parámetros ajustables están en `a2/params.py`. El mapa de ficheros está en la sección 6 de `docs/a2/PLAN_A2.md`.
   - **Sin planificación de caminos** (A*, fronteras con objetivo, seguimiento de caminos): es la tarea de la práctica A3 (D6 del plan).
   - El controlador está en `a2/controller.py`: la A1 sin cambios (`wall_follow_left`, y su reflejo `wall_follow_right`) dentro de una máquina de estados (`Controller`). Las mejoras se añaden de una en una, probándolas con el simulador falso y anotándolas en D5 del plan.
   - **Prima la legibilidad**: nombres descriptivos y documentación breve. `a2/controller.py` empieza con la tabla de estados y transiciones; mantenla al día.
   - **Los comentarios, docstrings y textos de `--help` solo documentan el funcionamiento y el uso**: qué hace, entradas y salidas, unidades y cómo se ejecuta.
-    - Nada de decisiones de diseño, historia ni referencias (artículos, secciones del plan, carpetas de `maps/` o fechas): eso va en `docs/PLAN_A2.md`.
+    - Nada de decisiones de diseño, historia ni referencias (artículos, secciones del plan, carpetas de `maps/` o fechas): eso va en `docs/a2/PLAN_A2.md`.
     - El código va tal cual en el apéndice de la memoria (decisión del usuario, 20/12).
   - **Sin fragmentar de más**: un fichero por tema (no por clase o función), de unas 80–300 líneas. No crear ficheros de unas pocas decenas de líneas ni subpaquetes nuevos sin necesidad.
   - Script principal: `scripts/a2_mapping.py`.
   - Calibración del lidar: `scripts/a2_calibrate_lidar.py`.
   - Prueba sin CoppeliaSim: `python scripts/a2_fakesim.py [--show]`. Guarda en `results/simulation_<fecha_hora>/`, que está en `.gitignore`. Es un simulador 2D falso que ejecuta el mismo `main()`. Sirve para depurar la lógica; no sustituye a la prueba en CoppeliaSim.
   - Material para la memoria: `python scripts/a2_report.py`. Lee `maps/*/map.json` y escribe en `maps/report/` las tablas, la curva de cobertura y el mosaico de mapas. Necesita `pip install -e ".[report]"`.
-    - Con `--runs maps/a maps/b --out docs/evidencias/<tema>` genera la comparación de solo esas ejecuciones.
+    - Con `--runs maps/a maps/b --out docs/a2/evidencias/<tema>` genera la comparación de solo esas ejecuciones.
   - Vista cenital de la escena: `python scripts/a2_scene_topview.py`.
-  - Evaluación de los mapas contra la escena (precisión, celdas fantasma o paredes dobles, cobertura de paredes): `python scripts/a2_evaluate.py maps/a maps/b --out docs/evidencias/<tema>`.
+  - Evaluación de los mapas contra la escena (precisión, celdas fantasma o paredes dobles, cobertura de paredes): `python scripts/a2_evaluate.py maps/a maps/b --out docs/a2/evidencias/<tema>`.
   - Cada ejecución guarda `raw_log.npz` (encoders y barridos). `python scripts/a2_replay.py maps/<ejecución> --name <nuevo> [--occ-max-range …]` reconstruye el mapa con otros parámetros sin CoppeliaSim; con los mismos parámetros sale idéntico. Así se comparan parámetros del mapa sobre el mismo recorrido.
   - Simular siempre con `--show` (el usuario quiere ver el mapa), también en el simulador falso. En el portátil, CoppeliaSim con la vista 3D lo apagó varias veces por temperatura: usar `--no-render` y no lanzar cálculos pesados mientras simula.
-  - Mapa definitivo para la A3: `maps/final/`. Figuras que justifican cada decisión: `docs/evidencias/` (las de `docs/evidencias/fakesim/` son solo historial de depuración).
-  - Borrador de la memoria: `docs/MEMORIA_BORRADOR.md`, completo desde el 19/12. La memoria generada (Word y PDF) está en `memoria/`; el generador no está en el repositorio, por decisión del usuario. Ver `docs/PLAN_A2.md`, sec. 0.0. **La memoria no menciona el simulador falso**: si una decisión se tomó con él y necesita evidencia, se genera en CoppeliaSim. **Tampoco cita las diapositivas** ni dice «lo visto en clase» o «en la asignatura»: basta con nombrar el algoritmo, y solo se cita un artículo cuando se ha tomado de él algo concreto (ver `docs/PLAN_A2.md`, sec. 0.0). **Es autocontenida**, porque el profesor no tiene el repositorio: sin rutas, carpetas de `maps/`, nombres internos de las ejecuciones ni referencias al plan. Las ejecuciones van como E1–E15; la correspondencia con `maps/` está en `docs/PLAN_A2.md`, sec. 0.0.
+  - Mapa definitivo para la A3: `maps/final/`. Figuras que justifican cada decisión: `docs/a2/evidencias/` (las de `docs/a2/evidencias/fakesim/` son solo historial de depuración).
+  - Borrador de la memoria: `docs/a2/MEMORIA_BORRADOR.md`, completo desde el 19/12. La memoria generada (Word y PDF) está en `memoria/`; el generador no está en el repositorio, por decisión del usuario. Ver `docs/a2/PLAN_A2.md`, sec. 0.0. **La memoria no menciona el simulador falso**: si una decisión se tomó con él y necesita evidencia, se genera en CoppeliaSim. **Tampoco cita las diapositivas** ni dice «lo visto en clase» o «en la asignatura»: basta con nombrar el algoritmo, y solo se cita un artículo cuando se ha tomado de él algo concreto (ver `docs/a2/PLAN_A2.md`, sec. 0.0). **Es autocontenida**, porque el profesor no tiene el repositorio: sin rutas, carpetas de `maps/`, nombres internos de las ejecuciones ni referencias al plan. Las ejecuciones van como E1–E15; la correspondencia con `maps/` está en `docs/a2/PLAN_A2.md`, sec. 0.0.
 - Solo se usa el lidar Hokuyo (`scenes/pioneer-lidar-hokuyo.ttt`).
 - Los mapas generados van a `maps/` y se versionan, porque son la entrada de la práctica A3.
-- Todas las decisiones de diseño se registran en `docs/PLAN_A2.md`.
+- Todas las decisiones de diseño se registran en `docs/a2/PLAN_A2.md`.
 
 ## Instalación y ejecución
 - Instalación: `pip install -e .`. El paquete se llama `coppeliasim_core`, pero se importa como `core`. Los scripts y notebooks hacen `from core import Coppelia, P3DX`, así que fallan si el paquete no está instalado.

@@ -11,7 +11,7 @@ guardadas por scripts/a2_mapping.py (una carpeta con map.json por ejecución):
 Uso (desde la raíz del repo):
     python scripts/a2_report.py                 # lee maps/, escribe maps/report/
     python scripts/a2_report.py --runs maps/<ejecución1> maps/<ejecución2> \\
-        --out docs/evidencias/<tema>             # comparar solo algunas
+        --out docs/a2/evidencias/<tema>             # comparar solo algunas
     python scripts/a2_report.py --dir results   # pruebas del simulador falso
 
 Sin --runs se omiten las copias de otra ejecución (como maps/final) y las

@@ -2,9 +2,9 @@
 
 > **Instrucciones (borrar al pasar a limpio).**
 > - Borrador en Markdown para pasarlo a Word o Google Docs con el mismo formato que la memoria de la A1 (`slides/Practica_1_Andres_Chen_y_Jose_Herce.pdf`) y exportarlo a PDF.
-> - **Estado (19/12, noche):** todo el texto está redactado con los resultados de CoppeliaSim, y las conclusiones son una propuesta para revisar. La memoria generada a partir de este borrador, con portada, índice, figuras y apéndice de código, está en `memoria/` (Word y PDF; ver `docs/PLAN_A2.md`, sec. 0.0). Cada afirmación tiene su evidencia en `maps/` o `docs/evidencias/`, y su historia completa en `docs/PLAN_A2.md` (D5, D7 y D8).
+> - **Estado (19/12, noche):** todo el texto está redactado con los resultados de CoppeliaSim, y las conclusiones son una propuesta para revisar. La memoria generada a partir de este borrador, con portada, índice, figuras y apéndice de código, está en `memoria/` (Word y PDF; ver `docs/a2/PLAN_A2.md`, sec. 0.0). Cada afirmación tiene su evidencia en `maps/` o `docs/a2/evidencias/`, y su historia completa en `docs/a2/PLAN_A2.md` (D5, D7 y D8).
 > - Tablas y figuras: `python scripts/a2_report.py` genera en `maps/report/` las tablas (`tabla_resultados.md/.csv`), la curva `cobertura.png` y el mosaico `mapas.png`. Cada ejecución tiene además su `map_traj.png` y su carpeta `snapshots/`.
-> - **No mencionar el simulador falso** (`scripts/a2_fakesim.py`, `results/`) ni usar sus resultados: todas las evidencias de la memoria son de CoppeliaSim (`maps/`, `docs/evidencias/`).
+> - **No mencionar el simulador falso** (`scripts/a2_fakesim.py`, `results/`) ni usar sus resultados: todas las evidencias de la memoria son de CoppeliaSim (`maps/`, `docs/a2/evidencias/`).
 
 ---
 
@@ -287,15 +287,15 @@ E15 es la configuración final, la de E14 con dos ajustes más del modelo del se
 ### 7.7 Área conocida
 El área conocida es la superficie de las celdas observadas al menos una vez. En las ejecuciones con corrección se estabiliza en 50–54 m² a los 100–250 s, porque desde el centro el lidar (5 m) ve casi toda la escena. Solo siguen creciendo las ejecuciones sin corrección (E1, E5) y E8, que apenas corrige (figura 10): esa área de más es mapa duplicado fuera de la escena. Así, en esta escena el área conocida mide más la deriva que la exploración, y la calidad del mapa se juzga comparándolo con la vista cenital (sec. 6.1). La figura 11 reúne los mapas de las 15 ejecuciones.
 
-Figuras (las monta el generador de la memoria; mapas: `maps/<ejecución>/map_traj.png`, recortados todos a la misma zona; imágenes de evaluación y de evolución, sin su rótulo; la correspondencia E1–E15 con las carpetas de `maps/` está en `docs/PLAN_A2.md`, sec. 0.0):
-- **Figura 1:** vista cenital de la escena (`docs/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`, copia de E15), con su evaluación (`docs/evidencias/completo/evaluacion_c2_final_seed2.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
+Figuras (las monta el generador de la memoria; mapas: `maps/<ejecución>/map_traj.png`, recortados todos a la misma zona; imágenes de evaluación y de evolución, sin su rótulo; la correspondencia E1–E15 con las carpetas de `maps/` está en `docs/a2/PLAN_A2.md`, sec. 0.0):
+- **Figura 1:** vista cenital de la escena (`docs/a2/evidencias/escena_cenital.png`) y mapa final (`maps/final/map.png`, copia de E15), con su evaluación (`docs/a2/evidencias/completo/evaluacion_c2_final_seed2.png`). El mapa está en el marco de la pose inicial del robot, así que aparece girado respecto a la vista cenital.
 - **Figura 2:** odometría pura frente a corrección de deriva: mapas de E1 y E2.
 - **Figura 3:** corregir siempre, con umbral del 5 % y sin corrección: mapas de E4, E8 y E5.
 - **Figura 4:** celdas de 0.05 y 0.10 m y l_occ/l_free agresivos: mapas de E4, E6 y E7.
-- **Figura 5:** paredes dobles de E4: evolución entre capturas y evaluación contra la escena (`docs/evidencias/paredes_dobles/evolucion_final.png`, `docs/evidencias/evaluacion_linea_base/evaluacion_prueba4_alterna.png`).
-- **Figura 6:** alcance de 3 m, sin y con margen, sobre los datos de E10 (`docs/evidencias/paso1_alcance_ocupado/evaluacion_b1_alcance_inf.png`, `evaluacion_b1_alcance3.png` y `evaluacion_b1_margen03.png`).
+- **Figura 5:** paredes dobles de E4: evolución entre capturas y evaluación contra la escena (`docs/a2/evidencias/paredes_dobles/evolucion_final.png`, `docs/a2/evidencias/evaluacion_linea_base/evaluacion_prueba4_alterna.png`).
+- **Figura 6:** alcance de 3 m, sin y con margen, sobre los datos de E10 (`docs/a2/evidencias/paso1_alcance_ocupado/evaluacion_b1_alcance_inf.png`, `evaluacion_b1_alcance3.png` y `evaluacion_b1_margen03.png`).
 - **Figura 7:** mejoras 1–4 frente a la mejora 5 y otra semilla: mapas de E2, E3, E4 y E9.
-- **Figura 8:** recorrido con la vuelta por giro acumulado (396°, E12) y por posición (E13) (`docs/evidencias/mejora5_cierre_vuelta/evaluacion_b3_vuelta396_seed2.png` y `evaluacion_b4_cierre_vuelta_seed2.png`; trayectoria de azul, al inicio, a rojo, al final).
+- **Figura 8:** recorrido con la vuelta por giro acumulado (396°, E12) y por posición (E13) (`docs/a2/evidencias/mejora5_cierre_vuelta/evaluacion_b3_vuelta396_seed2.png` y `evaluacion_b4_cierre_vuelta_seed2.png`; trayectoria de azul, al inicio, a rojo, al final).
 - **Figura 9:** evolución del mapa final, 4 imágenes de `maps/final/snapshots/` (t = 30, 120, 480 y 630 s).
 - **Figura 10:** área conocida frente al tiempo de E1–E15 (de `coverage` en cada `map.json`), por grupos.
 - **Figura 11:** mosaico de los mapas de E1–E15.
